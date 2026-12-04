@@ -213,6 +213,34 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D10. Notes store: S3 for notes, DynamoDB as index; vector search deferred
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- Paper notes are schema-validated JSON files in S3 (one per paper and version), the system of record.
+- DynamoDB holds the index and state: paper status, tranche, week, episode membership, deep-dive requests, watched topics, and later segment feedback. It also serves the companion app.
+- Questions like "what have I heard about X?" are answered with a DynamoDB metadata/keyword filter followed by one Claude call over the matching notes.
+- Vector search is not a requirement. Ryan is interested in it as a learning topic; if added later, S3 Vectors is the low-cost route. Avoid OpenSearch Serverless (high minimum monthly cost).
+
+**Reasoning:** Notes stay human-readable and versioned; DynamoDB gives proper querying and a clean backend for the app at near-zero cost, and is a common pattern in client AWS environments. At roughly 600 notes per year (about 400k tokens), a filtered set of notes fits comfortably in one Claude request, so embeddings add infrastructure without need.
+
+**Trade-off accepted:** two stores to keep consistent (write the S3 note first, then the index entry; the index can be rebuilt from S3).
+
+**Note:** the in-app deep-dive input requirement (D11) adds entities to DynamoDB: requests and watched topics. Table design follows from D11.
+
+---
+
+## D11. In-app deep-dive input (requirement, details being refined)
+
+**Status:** Requirement decided (2026-12-04); details open
+
+**Requirement:** Ryan requests deep dives through an input interface (in the companion app, and in the MVP via the iOS Shortcut's text input), by entering a specific study, a keyword or a topic. The share-sheet extension is demoted to a possible later enhancement, considered only if this requirement fails feasibility or acceptance.
+
+**Supersedes:** the share-sheet capture idea in D4 and D9.
+
+---
+
 ## Open
 
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
