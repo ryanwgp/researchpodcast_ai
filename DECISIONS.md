@@ -257,6 +257,35 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D12. Text-to-speech
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- TTS is a pluggable interface; provider is a config setting.
+- Default to start: Kokoro (open-source, Apache 2.0), running on CPU inside the Fargate task.
+- Final provider chosen after a listening bake-off on one real 25-minute script: Kokoro, one low-cost cloud voice (OpenAI or Google), and one GPU open-source model.
+- The script writer outputs speech-ready text (no symbols or maths notation, acronyms handled, numbers written as spoken, IDs and links moved to show notes), backed by a small pronunciation lexicon.
+
+**Reasoning:** Cost is near zero with Kokoro; listening is the only real test of 25-minute fatigue. Technical-text normalisation affects quality more than the choice of voice.
+
+**Trade-off accepted:** Kokoro is less expressive than premium voices. If a GPU model wins the bake-off, it needs AWS Batch on EC2 GPU instances or an external GPU service (Fargate has no GPU), decided at that point.
+
+---
+
+## D13. Feed hosting and privacy
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** Private S3 bucket behind CloudFront (origin access control, bucket not publicly readable). Privacy by unguessable URL: feed and audio under a long random path prefix, stored as a secret and rotatable by redeploying. Hygiene: `<itunes:block>Yes</itunes:block>` so directories don't list it, `X-Robots-Tag: noindex`, no bucket listing. Main listening app: Apple Podcasts, added by URL.
+
+**Reasoning:** Works in every podcast app and keeps the offline download, speed control and resume that motivated RSS delivery. Content is commentary on public papers, so leak impact is low.
+
+**Trade-off accepted:** anyone with the URL can listen. HTTP basic auth via a CloudFront Function can be added later if wanted.
+
+**Episode features (to emit as standard so any podcast app benefits):** chapters per segment (ML, physics, brain, what to remember), a transcript generated from the script, show notes with links to every paper discussed.
+
+---
+
 ## Open
 
-- **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
