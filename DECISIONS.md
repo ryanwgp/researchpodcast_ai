@@ -175,7 +175,44 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D8. Model per stage
+
+**Status:** Decided (2026-12-04)
+
+| Stage | Model | Notes |
+|---|---|---|
+| Relevance filter | Claude Haiku 5.5 | Via the Message Batches API (50% price) since nothing waits on it |
+| Paper reader | Claude Sonnet 5.5 | Highest-impact lever if quality falls short: Opus 5.5 adds about $2/week |
+| Synthesizer | Claude Opus 5.5 | Notes-only input, hardest reasoning |
+| Critic | Claude Fable 5.2 | Deliberately a different and stronger model than the synthesizer |
+| Script writer | Claude Sonnet 5.5 | Strictly constrained rewrite for the ear |
+
+**Requirement (AI model design):** the critic must run on a different, stronger model than the synthesizer. A model reviewing output from its own family tends to share its blind spots; a separate call with an adversarial brief helps, a different stronger model helps more. Extra cost about $0.60/week over an Opus critic.
+
+**Requirement:** model IDs live in configuration, never in code, so any stage can be switched after calibration.
+
+**Estimated LLM cost:** roughly $4 to 5 per week (prices as published at time of decision; verify before build).
+
+**Trade-off accepted:** slightly higher critic cost for independence of review. Reader stays on Sonnet until calibration shows whether Opus is worth it.
+
+---
+
+## D9. Future companion app: React Native with Expo
+
+**Status:** Decided (2026-12-04); build timing per D4 (after pipeline and rubric are validated)
+
+**Choice:** The lightweight companion app (deep-dive capture, segment feedback, digest) is built with React Native and Expo (TypeScript), using Expo's cloud builds for iOS. Distribution to Ryan's own iPhone (development builds or TestFlight under the $99/year Apple Developer Program). App Store release is not a goal.
+
+**Reasoning:**
+- Ryan's goal is to learn mobile app design and build hands-on; he has worked on mobile apps only briefly, as a product owner.
+- No Mac required: development runs live on the iPhone, builds run on Expo's cloud Macs. Consistent with P1.
+- A native app can register a share-sheet extension, so capture from Safari or the arXiv site works without the Shortcut.
+- macOS virtual machines on non-Apple hardware breach Apple's licence, so emulators are ruled out.
+
+**Trade-offs accepted:** learning React Native and TypeScript rather than SwiftUI and Xcode. If Swift becomes a goal later, a Mac is needed. The home-screen web app (PWA) was the cheaper alternative but offers a thinner design and build experience and cannot appear in the share sheet.
+
+---
+
 ## Open
 
-- **App platform (part of D4 open feature):** Ryan wants the experience of designing an app; $99/year Apple Developer Program is acceptable; a Mac is a short-term constraint. Options under discussion: home-screen web app (PWA), React Native with Expo and cloud builds (no Mac needed), native SwiftUI (needs macOS access).
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
