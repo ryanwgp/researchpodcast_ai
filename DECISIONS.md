@@ -231,13 +231,29 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
-## D11. In-app deep-dive input (requirement, details being refined)
+## D11. Deep-dive and topic input
 
-**Status:** Requirement decided (2026-12-04); details open
+**Status:** Decided (2026-12-04)
 
 **Requirement:** Ryan requests deep dives through an input interface (in the companion app, and in the MVP via the iOS Shortcut's text input), by entering a specific study, a keyword or a topic. The share-sheet extension is demoted to a possible later enhancement, considered only if this requirement fails feasibility or acceptance.
 
 **Supersedes:** the share-sheet capture idea in D4 and D9.
+
+**Details decided (2026-12-04):** all three intents are in scope.
+
+| Intent | Input | Pipeline | Est. cost |
+|---|---|---|---|
+| 1. Specific study | arXiv ID, link, DOI or title | Resolve paper, reader, critic (explainer mode), script, own feed item | ~$0.50 to 1 |
+| 2. Topic deep dive | Free-text topic or keyword | Search (arXiv API; OpenAlex or Semantic Scholar for bioRxiv/medRxiv and cross-source), return ~10 candidates, **Ryan picks 3 to 5**, reader on each, synthesis, critic, script, own feed item | ~$2 to 4 |
+| 3. Watch a topic | Keyword or phrase | No episode. Adds a weighted entry to the weekly relevance filter's interest profile | ~$0 |
+
+- **User picks candidates** for topic deep dives. The system never auto-selects. Reason: auto-selection picks papers that match the phrasing, so they agree by construction (the D6 false-trend risk, amplified).
+- Candidate lists include papers that appear to disagree or take a different approach, shown as such, so outliers are offered rather than filtered out.
+- D6 scoping and the critic's false-trend check apply to topic deep dives.
+- **Search window: last 12 months.** Older work makes "how well supported is this now" harder to judge because later work may supersede it.
+- MVP front end: iOS Shortcut (text input; pick-list from candidates). Later: companion app as a two-step search-then-select flow.
+
+**DynamoDB entities added:** request (type, input, status: submitted, searching, awaiting_selection, running, done, failed; linked papers and episode), candidate set (expires automatically via TTL after a few days), watched topic (phrase, weight, added date, active). Deep-dive paper notes share the notes store with weekly ones, marked by source. Single-table design to follow.
 
 ---
 
