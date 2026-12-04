@@ -148,6 +148,34 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D7. Language and stack
+
+**Status:** Decided (2026-12-04)
+
+| Area | Choice |
+|---|---|
+| Language | Python 3.12+, `uv` for dependencies |
+| Stage contracts | JSON Schema files in `/schemas` are the source of truth; validated in code at every stage boundary; Pydantic models for in-code use |
+| Paper text | arXiv HTML first; if no HTML version, send the PDF directly to Claude (native PDF input) rather than building an extraction pipeline |
+| Orchestration | One Python CLI running the stages in sequence inside one Fargate task; every stage output persisted so a failed run resumes from the last completed stage |
+| Agentic stages | Anthropic SDK tool loop in our own container, with a small fixed tool set (fetch appendix, check code repo, re-read a section) |
+| Pipeline IaC | Terraform, consuming modules from `ryanwgp/awsmain` |
+| Container | Docker on a slim Python base; TTS model baked into the image |
+| Testing | pytest; fixture papers from the hand test set; schema validation of every stage output |
+| Frameworks | No LangChain/LangGraph or similar agent frameworks |
+
+**Reasoning:** Python is first-class for the arXiv, Anthropic and TTS libraries. Schema files keep the handoffs explicit and readable by prompts, code and a future app; the handover notes that most multi-agent failures are handoff failures. Native PDF input avoids an extraction pipeline at a token cost only for papers without HTML. A single CLI is the least infrastructure that works. Running the agent loop ourselves keeps everything on AWS and teaches more than a hosted agent service.
+
+**Trade-offs accepted:**
+- PDF fallback costs roughly 2 to 3 times the tokens of HTML for those papers.
+- Anthropic Managed Agents (hosted agent loop and sandbox) not used: we own the loop code in exchange for control, learning and no extra runtime billing.
+- Step Functions deferred (see below).
+
+**Later:** AWS Step Functions to orchestrate stages as separate tasks, once the pipeline works. Ryan wants this as AWS learning.
+
+---
+
 ## Open
 
+- **App platform (part of D4 open feature):** Ryan wants the experience of designing an app; $99/year Apple Developer Program is acceptable; a Mac is a short-term constraint. Options under discussion: home-screen web app (PWA), React Native with Expo and cloud builds (no Mac needed), native SwiftUI (needs macOS access).
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
