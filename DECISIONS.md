@@ -329,5 +329,33 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D16. Written digest lives in the companion app; one application for everything
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** No Notion or email digest. The companion app (D9) is the single application for the digest, deep-dive requests, watched topics and feedback. Each episode's digest (what-to-remember bullets, per-claim ratings, paper links, selection rationale) is stored as JSON in S3 next to the notes, indexed in DynamoDB, and served to the app through the same API.
+
+**Storage:** DynamoDB, consistent with D10. MongoDB was considered: Atlas has a free tier but adds a second vendor outside AWS; Amazon DocumentDB (MongoDB-compatible) has a high minimum monthly cost. Neither offers anything this workload needs that DynamoDB plus S3 does not, at near-zero cost.
+
+**Interim until the app exists:** the digest content is also rendered into the episode's show notes and transcript (D13), so nothing is lost during the pipeline-first phase.
+
+**Implication for sequencing:** because the app is now the only place to read digests and give rich feedback, the first app release should be small and early once the pipeline produces stable output: digest viewer plus ratings first, deep-dive requests next.
+
+**Trade-off accepted:** no digest archive outside Ryan's own app; reading the digest depends on the app and its API being up.
+
+---
+
+## D17. Keep cs.CL and cs.CV in the ML tranche
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** Both stay in the ML tranche. cs.CV papers pass to the LLM coarse filter only if a cheap keyword check in code matches an architecture or world-model keyword from the ML profile.
+
+**Reasoning:** Volume costs little (Haiku coarse pass, about $0.05 to 0.10 per week extra). cs.CV carries much JEPA-style and world-model work; cs.CL carries much language-model architecture work. Dropping them would cut into Ryan's top interests. Noise is handled by the keyword guard, negative signals and the Sonnet rerank.
+
+**Trade-off accepted:** a somewhat noisier shortlist; calibration will show whether the guards hold.
+
+---
+
 ## Open
 

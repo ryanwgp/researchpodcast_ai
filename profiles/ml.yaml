@@ -5,7 +5,10 @@ rank: 1
 slots: 3
 
 sources:
-  arxiv_categories: [cs.LG, cs.AI, stat.ML, cs.NE, cs.CL]  # cs.CL and cs.CV pending open question 11
+  arxiv_categories: [cs.LG, cs.AI, stat.ML, cs.NE, cs.CL, cs.CV]  # DECISIONS D17
+  keyword_guard:            # cs.CV papers only reach the LLM filter if title/abstract matches one of these (case-insensitive)
+    categories: [cs.CV]
+    match_any: [world model, JEPA, joint-embedding, predictive architecture, state space, Mamba, video prediction, self-supervised, architecture, neuro-symbolic]
   window_days: 7
 
 description: >
