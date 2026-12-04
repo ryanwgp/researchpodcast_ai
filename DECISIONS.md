@@ -27,9 +27,29 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## P2. Runtime doubles as a reusable personal cloud platform and a learning vehicle (design principle)
+
+**Status:** Decided (2026-12-04)
+
+**Principle:** The hosted environment chosen for this project should also serve as the base for Ryan's other personal projects, and should be one of the mainstream clouds (AWS, GCP or Azure) so the skills transfer to professional settings.
+
+**Reasoning:**
+- AWS, GCP and Azure are the environments used across business sizes and industries; hands-on experience with one of them has value beyond this project. Learning is an explicit project goal (handover section 1, goal 5).
+- A shared platform (one billing account, budgets, container registry, secrets, infrastructure-as-code, CI/CD) lets later projects start from a working foundation instead of repeating setup.
+
+**Implications:**
+- Each project is its own container image and its own job or service, isolated per project (GCP project, AWS account or Azure resource group), on shared foundations. It is a shared platform, not a shared container.
+- Infrastructure is defined as code from the start so it is repeatable and reviewable.
+- Spending guardrails are part of the platform, not an afterthought: budget alerts at minimum, and avoidance of always-on billed components (managed NAT gateways, load balancers, idle GPU instances), which are the usual cost trap for personal cloud accounts.
+- Build only the foundations this project needs now; let the platform grow with the second project rather than designing for hypothetical ones.
+
+**Trade-off accepted:** more account administration (IAM, quotas, no default hard spending cap) than developer-focused platforms such as Modal or Fly.io, in exchange for transferable skills and reuse.
+
+---
+
 ## Open
 
-- **Q1 Runtime host:** open. P1 requires a hosted container; the specific host is not chosen. Candidates discussed: GitHub Actions running the image, Google Cloud Run Jobs, AWS Fargate, a small VPS. GCP was used only as a worked cost example, not as a requirement.
+- **Q1 Runtime host:** narrowed by P2 to AWS, GCP or Azure. Choice pending; the main deciding input is which cloud has the most professional relevance for Ryan.
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
 - **Issue A (raised by Claude):** extend the critic to audit single-paper explainers, not only the ML synthesis. Pending.
 - **Issue B (raised by Claude):** restrict synthesis to relationships among the selected papers; no field-level trend claims; "no shared theme" is a normal output. Pending.
