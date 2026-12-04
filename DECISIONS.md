@@ -29,7 +29,7 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ## Open
 
-- **Q1 Runtime host:** leaning Google Cloud Run Jobs (containerized, per-second billing, scales to zero). Pending Ryan's confirmation. Alternative: GitHub Actions running the same image.
+- **Q1 Runtime host:** open. P1 requires a hosted container; the specific host is not chosen. Candidates discussed: GitHub Actions running the image, Google Cloud Run Jobs, AWS Fargate, a small VPS. GCP was used only as a worked cost example, not as a requirement.
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
 - **Issue A (raised by Claude):** extend the critic to audit single-paper explainers, not only the ML synthesis. Pending.
 - **Issue B (raised by Claude):** restrict synthesis to relationships among the selected papers; no field-level trend claims; "no shared theme" is a normal output. Pending.
