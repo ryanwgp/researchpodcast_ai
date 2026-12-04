@@ -337,6 +337,8 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 **Storage:** DynamoDB, consistent with D10. MongoDB was considered: Atlas has a free tier but adds a second vendor outside AWS; Amazon DocumentDB (MongoDB-compatible) has a high minimum monthly cost. Neither offers anything this workload needs that DynamoDB plus S3 does not, at near-zero cost.
 
+**Long-form content:** DynamoDB items are capped at 400 KB, so long-form content (paper notes, digests, scripts, transcripts, audio) is never stored in DynamoDB. It lives in S3 as JSON, text or MP3; DynamoDB holds only small index records with S3 keys, status and query fields. The API reads the index, then fetches the S3 object. No additional backend is needed. If full-text or semantic search over long-form content becomes a requirement, options in order of cost: Claude over DynamoDB-filtered notes (current plan), S3 Vectors, then a small Postgres on RDS (roughly $12 to 15/month). OpenSearch is avoided because of its minimum cost.
+
 **Interim until the app exists:** the digest content is also rendered into the episode's show notes and transcript (D13), so nothing is lost during the pipeline-first phase.
 
 **Implication for sequencing:** because the app is now the only place to read digests and give rich feedback, the first app release should be small and early once the pipeline produces stable output: digest viewer plus ratings first, deep-dive requests next.
