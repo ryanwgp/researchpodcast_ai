@@ -69,3 +69,7 @@ selection:
     requires: both companions are labelled "strong" or "possible" AND genuinely address the same problem as the anchor
   fallback: pure_relevance   # top 3 by relevance; synthesis reports honestly, often "no shared theme"
   disclose_on_air: true      # the episode states which mode was used and why these papers were chosen
+  exploration:               # DECISIONS D15
+    frequency: about 1 week in 4
+    rule: one of the 3 slots is taken from papers labelled "possible" rather than "strong"
+    disclose_on_air: true    # announced as an off-profile pick

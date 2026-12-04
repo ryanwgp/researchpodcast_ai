@@ -307,5 +307,27 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D15. Feedback loop
+
+**Status:** Decided (2026-12-04)
+
+**Two signals, never mixed:**
+- **Interest** (was this paper worth my time) feeds the relevance filter via profiles.
+- **Trust** (did the assessment seem right) feeds reader and critic calibration only, via a calibration log reviewed with the test set (handover section 7). Never changes profiles.
+
+**Rating scheme, per segment:** thumbs up / thumbs down plus optional reason tags. Interest tags: great pick, not my interest, too technical, too basic. Trust tags: felt overhyped, felt too harsh, explanation unclear. "More like this" turns a paper into a watched topic or a `wanted` example.
+
+**Capture before the app:** rating links in each segment's show notes, pointing at the same Lambda used for deep dives, with a per-episode token. Tapping one in Apple Podcasts opens a browser tab and records the rating. The companion app (D9) later becomes the main feedback surface.
+
+**Applying feedback:** never automatic. Monthly (or every N ratings), Sonnet drafts a profile change proposal with its evidence and opens it as a pull request against `/profiles`. Ryan merges, edits or closes it.
+
+**Exploration slot:** about one week in four, one ML pick comes from `possible` rather than `strong`, labelled on air as an off-profile pick, to counter narrowing.
+
+**Reasoning:** Automatic weight updates narrow the filter toward the familiar (a filter bubble), at odds with wanting new architectures, and make filter behaviour opaque. Separating interest from trust stops "that seemed oversold" being learned as "not interested".
+
+**Trade-offs accepted:** browser-tab ratings are clunky until the app exists; profile improvements are slower because a human approves them.
+
+---
+
 ## Open
 
