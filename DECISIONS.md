@@ -385,5 +385,21 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D20. Brain tranche widened to physics of the brain
+
+**Status:** Decided (2026-12-04). Description changed by Ryan; criteria rewritten by Claude to follow it.
+
+- `profiles/brain.yaml` description now includes theoretical and applied physics. Keywords, sources, negative signals and quality bar rewritten to match.
+- Sources add physics.bio-ph, cond-mat.dis-nn, nlin.AO and quant-ph, behind a keyword guard (title or abstract must mention brain, neural, consciousness and similar). Same pattern as the cs.CV guard in D17.
+- A paper goes to one tranche per week. Physics-category papers whose central question is the brain or consciousness go to the brain tranche; the rerank decides.
+- Quality bar: theoretical and physics-based papers must connect to neural or behavioural data or make a testable prediction. Physics analogies presented as mechanisms, untestable quantum consciousness claims and complexity measures relabelled as consciousness are negative signals.
+- The brain field module (reader prompt) gets physics-specific checks: analogy versus mechanism, testable predictions, validation of complexity measures.
+
+**Reasoning:** physics-led consciousness work is where hype risk is highest, so widening the net only works if the bar rises with it. The guard keeps four broad physics categories from flooding the Haiku filter.
+
+**Trade-off accepted:** more candidate papers for one slot; some quant-ph papers will be weighed by two tranches before assignment.
+
+---
+
 ## Open
 
