@@ -359,5 +359,31 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D18. Quarantine, named validation rules, source adapters
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- **Quarantine:** every model output that fails parsing, schema validation or a validation rule is kept (raw output plus errors) as a `quarantine_record` in S3 with a DynamoDB index entry, including outputs later repaired on retry.
+- **Named validation rules:** rules JSON Schema cannot express live in one `validation/` module as named, tested functions (V1 to V12, listed in `schemas/README.md`), separate from stage code. Kept light: no rule versioning or formal audit log.
+- **Source adapters:** one adapter per external source (arXiv, bioRxiv/medRxiv, OpenAlex, Semantic Scholar) maps responses into `paper_metadata`. Adding a source means adding an adapter.
+
+**Reasoning:** borrowed from staged-integration practice Ryan knows: never lose what arrived, keep rules separate from flow, map sources into one canonical form. Quarantined outputs are the best material for improving prompts during calibration. No audit requirement applies, so the light version is enough.
+
+**Trade-off accepted:** a little more storage and code; quarantine needs occasional clean-up.
+
+---
+
+## D19. Schema revisions after first review
+
+**Status:** Decided (2026-12-04)
+
+- Spoken text allows ordinary symbols such as %; code expands them to words before TTS (rule V9). The schema still rejects LaTeX, markup and code characters. Avoids needless retries.
+- Critic coverage check (rule V10): code warns, and retries, when the critic leaves synthesis or note items neither approved nor excluded; on the final loop, unlisted items are treated as excluded.
+- Selection history lives in DynamoDB only; `paper_metadata.selection` keeps the latest.
+- Optional `focus_response` on paper notes and syntheses answers a deep-dive focus question, including whether the paper actually addresses it (rule V11).
+
+---
+
 ## Open
 

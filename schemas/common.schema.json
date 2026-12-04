@@ -16,17 +16,30 @@
     },
     "source": {
       "type": "string",
-      "enum": ["arxiv", "biorxiv", "medrxiv"]
+      "enum": [
+        "arxiv",
+        "biorxiv",
+        "medrxiv"
+      ]
     },
     "tranche": {
       "description": "MVP tranches (handover section 4).",
       "type": "string",
-      "enum": ["ml", "physics", "brain"]
+      "enum": [
+        "ml",
+        "physics",
+        "brain"
+      ]
     },
     "field_module": {
       "description": "Field-specific checklist applied by the reader. Selected in code from the paper's category; physics papers are split by the reader into theory or experiment.",
       "type": "string",
-      "enum": ["ml", "physics_theory", "physics_experiment", "brain"]
+      "enum": [
+        "ml",
+        "physics_theory",
+        "physics_experiment",
+        "brain"
+      ]
     },
     "claim_id": {
       "description": "Claim identifier, unique within one paper note.",
@@ -37,16 +50,28 @@
       "description": "Pointer to one claim in one paper note.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["paper_id", "claim_id"],
+      "required": [
+        "paper_id",
+        "claim_id"
+      ],
       "properties": {
-        "paper_id": { "$ref": "#/$defs/paper_id" },
-        "claim_id": { "$ref": "#/$defs/claim_id" }
+        "paper_id": {
+          "$ref": "#/$defs/paper_id"
+        },
+        "claim_id": {
+          "$ref": "#/$defs/claim_id"
+        }
       }
     },
     "claim_rating": {
       "description": "Per-claim rating (handover section 5). cannot_assess is a legitimate, expected outcome.",
       "type": "string",
-      "enum": ["supported", "partially_supported", "overclaimed", "cannot_assess"]
+      "enum": [
+        "supported",
+        "partially_supported",
+        "overclaimed",
+        "cannot_assess"
+      ]
     },
     "overreach_check": {
       "description": "Core overreach rubric (handover section 5), applied to every paper in every field.",
@@ -65,46 +90,107 @@
       "description": "Where in the source a quote comes from.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["source_kind"],
+      "required": [
+        "source_kind"
+      ],
       "properties": {
         "source_kind": {
           "type": "string",
-          "enum": ["title", "abstract", "main_text", "appendix", "supplementary", "code_repository"]
+          "enum": [
+            "title",
+            "abstract",
+            "main_text",
+            "appendix",
+            "supplementary",
+            "code_repository"
+          ]
         },
-        "section": { "type": "string", "description": "Section heading or number, if known." },
-        "figure_or_table": { "type": "string", "description": "e.g. 'Table 2', 'Figure 3b'." },
-        "page": { "type": "integer", "minimum": 1 }
+        "section": {
+          "type": "string",
+          "description": "Section heading or number, if known."
+        },
+        "figure_or_table": {
+          "type": "string",
+          "description": "e.g. 'Table 2', 'Figure 3b'."
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "quote": {
       "description": "Verbatim text copied from the source. Code checks that it occurs in the fetched text.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "location"],
+      "required": [
+        "text",
+        "location"
+      ],
       "properties": {
-        "text": { "type": "string", "minLength": 1, "maxLength": 1200 },
-        "location": { "$ref": "#/$defs/location" }
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        }
       }
     },
     "confidence": {
       "description": "How confident the assessor is in its own assessment. Categories, not numbers.",
       "type": "string",
-      "enum": ["high", "medium", "low"]
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
     },
     "provenance": {
       "description": "Which stage, model and prompt produced the document. Filled in by code, not by the model.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["stage", "model", "prompt_version", "run_id", "created_at"],
+      "required": [
+        "stage",
+        "model",
+        "prompt_version",
+        "run_id",
+        "created_at"
+      ],
       "properties": {
         "stage": {
           "type": "string",
-          "enum": ["fetch", "code_signals", "relevance_filter", "reader", "synthesizer", "critic", "script_writer"]
+          "enum": [
+            "fetch",
+            "code_signals",
+            "relevance_filter",
+            "reader",
+            "synthesizer",
+            "critic",
+            "script_writer"
+          ]
         },
-        "model": { "type": ["string", "null"], "description": "Model ID from config; null for code-only stages." },
-        "prompt_version": { "type": ["string", "null"] },
-        "run_id": { "type": "string" },
-        "created_at": { "type": "string", "format": "date-time" }
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Model ID from config; null for code-only stages."
+        },
+        "prompt_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     "episode_id": {
@@ -115,7 +201,52 @@
     "paper_role": {
       "description": "Why a paper is in a segment (DECISIONS D14, D15).",
       "type": "string",
-      "enum": ["anchor", "supporting", "challenging", "relevance", "exploration", "user_selected"]
+      "enum": [
+        "anchor",
+        "supporting",
+        "challenging",
+        "relevance",
+        "exploration",
+        "user_selected"
+      ]
+    },
+    "focus_response": {
+      "description": "Answer to the listener's deep-dive focus question (D11), when one was given. Written from the paper(s) only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question",
+        "answerable",
+        "answer",
+        "claim_refs"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Copied by code from the request."
+        },
+        "answerable": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "partly",
+            "no"
+          ],
+          "description": "Whether the paper(s) actually address the question."
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "claim_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/claim_ref"
+          },
+          "description": "Claims the answer rests on. Empty only if answerable is 'no'."
+        }
+      }
     }
   }
 }

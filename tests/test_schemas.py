@@ -183,3 +183,24 @@ def test_content_block_must_cite_sources():
 def test_latex_rejected_in_spoken_text():
     b = dict(SCRIPT_BLOCK_OK, text="significance of $5\\sigma$")
     assert errors("script.schema.json", _script(b))
+
+
+def test_percent_allowed_in_spoken_text():
+    b = dict(SCRIPT_BLOCK_OK, text="Accuracy rose by 5% on the held-out set.")
+    assert errors("script.schema.json", _script(b)) == []
+
+
+def test_focus_response_validates():
+    doc = copy.deepcopy(NOTE)
+    doc["focus_response"] = {"question": "Does it scale?", "answerable": "partly", "answer": "Only tested to 1B parameters.",
+                             "claim_refs": [{"paper_id": "arxiv:0000.00000", "claim_id": "C1"}]}
+    assert errors("paper_note.schema.json", doc) == []
+
+
+def test_quarantine_record_validates():
+    rec = {"schema_version": "0.1.0", "record_id": "q1", "stage": "reader", "run_id": "r", "attempt": 1,
+           "model": "m", "prompt_version": "reader-0.1.0", "target_schema": "paper_note.schema.json@0.1.0",
+           "outcome": "repaired_on_retry", "raw_output": "{...}",
+           "errors": [{"kind": "rule", "rule_id": "V1", "message": "quote not found in source"}],
+           "created_at": "2026-12-06T02:00:00Z"}
+    assert errors("quarantine_record.schema.json", rec) == []
