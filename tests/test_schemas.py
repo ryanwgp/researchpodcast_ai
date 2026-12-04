@@ -204,3 +204,17 @@ def test_quarantine_record_validates():
            "errors": [{"kind": "rule", "rule_id": "V1", "message": "quote not found in source"}],
            "created_at": "2026-12-06T02:00:00Z"}
     assert errors("quarantine_record.schema.json", rec) == []
+
+
+def test_prompt_check_ids_match_schema():
+    """Field-module check IDs and critic check names in prompts must be valid against the schemas."""
+    import re
+    root = SCHEMA_DIR.parent
+    pattern = re.compile(SCHEMAS["paper_note.schema.json"]["$defs"]["claim"]["properties"]["field_checks"]["items"]["properties"]["check_id"]["pattern"])
+    ids = re.findall(r"`(ml\.[a-z_]+)`", (root / "prompts/reader/modules/ml.md").read_text())
+    assert ids and all(pattern.match(i) for i in ids)
+    allowed = set(SCHEMAS["critic_findings.schema.json"]["properties"]["checks_performed"]["items"]["properties"]["check"]["enum"])
+    brief = (root / "prompts/critic/brief.md").read_text()
+    used = set(re.findall(r"^\| `([a-z_]+)` \|", brief, re.M))
+    assert used and used <= allowed
+    assert allowed <= used, f"checks missing from brief: {allowed - used}"
