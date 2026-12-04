@@ -4,7 +4,7 @@ Handover from the Research Podcast AI design session to a new Claude Code sessio
 
 **Owner:** Ryan Burke
 **Source repo:** `ryanwgp/researchpodcast_ai` (see `DECISIONS.md`, entries P1, P2, D1, D2)
-**Suggested new repo:** `aws-platform` (private)
+**Platform repo:** `ryanwgp/awsmain` (private; copy of this brief lives there as `HANDOVER.md`)
 **Status:** Scope and principles agreed. Nothing built yet. No AWS account structure exists yet unless Ryan says otherwise.
 
 ---

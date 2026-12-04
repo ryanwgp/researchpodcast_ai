@@ -70,7 +70,7 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 **Status:** Decided (2026-12-04)
 
-**Choice:** The shared AWS foundation (organization, identity, guardrails, budgets, Terraform state, reusable modules, account creation) is built in its own repository with its own Claude Code sessions. This repo contains only the podcast pipeline and its per-project infrastructure, and consumes a small set of outputs from the platform (account ID, deploy role ARN, state backend, module versions). Handover brief: `handoffs/aws-platform-handover.md`.
+**Choice:** The shared AWS foundation (organization, identity, guardrails, budgets, Terraform state, reusable modules, account creation) is built in its own repository with its own Claude Code sessions. This repo contains only the podcast pipeline and its per-project infrastructure, and consumes a small set of outputs from the platform (account ID, deploy role ARN, state backend, module versions). Platform repo: `ryanwgp/awsmain`. Handover brief: `handoffs/aws-platform-handover.md` (copied to that repo as `HANDOVER.md`).
 
 **Reasoning:**
 - Different lifecycles: the foundation changes rarely and carefully, the pipeline weekly.
