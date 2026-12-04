@@ -1,0 +1,185 @@
+"""Checks that every schema is valid, cross-file refs resolve, and key guardrail rules reject bad documents."""
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
+BASE = "https://researchpodcast.local/schemas/"
+
+
+def _load(name):
+    return json.loads((SCHEMA_DIR / name).read_text())
+
+
+SCHEMAS = {p.name: json.loads(p.read_text()) for p in SCHEMA_DIR.glob("*.schema.json")}
+REGISTRY = Registry().with_resources(
+    [(BASE + name, Resource.from_contents(s)) for name, s in SCHEMAS.items()]
+)
+
+
+def validator(name):
+    return Draft202012Validator(SCHEMAS[name], registry=REGISTRY)
+
+
+def errors(name, doc):
+    return list(validator(name).iter_errors(doc))
+
+
+@pytest.mark.parametrize("name", sorted(SCHEMAS))
+def test_schema_is_valid(name):
+    Draft202012Validator.check_schema(SCHEMAS[name])
+    assert SCHEMAS[name]["$id"] == BASE + name
+
+
+NOTE = json.loads((SCHEMA_DIR / "examples" / "paper_note.example.json").read_text())
+
+
+def test_example_note_validates():
+    assert errors("paper_note.schema.json", NOTE) == []
+
+
+def test_rating_without_evidence_rejected():
+    doc = copy.deepcopy(NOTE)
+    doc["claims"][0]["evidence"] = []  # partially_supported with no quotes
+    assert errors("paper_note.schema.json", doc)
+
+
+def test_overclaimed_needs_a_named_check():
+    doc = copy.deepcopy(NOTE)
+    c = doc["claims"][0]
+    c["rating"] = "overclaimed"
+    c["field_checks"] = []
+    c["overreach_flags"] = []
+    assert errors("paper_note.schema.json", doc)
+
+
+def test_more_than_five_claims_rejected():
+    doc = copy.deepcopy(NOTE)
+    doc["claims"] = [copy.deepcopy(NOTE["claims"][0]) for _ in range(6)]
+    assert errors("paper_note.schema.json", doc)
+
+
+SYNTH = {
+    "schema_version": "0.1.0",
+    "synthesis_id": "syn-1",
+    "episode_id": "weekly-2026-12-06",
+    "segment": "ml_weekly",
+    "revision": 0,
+    "provenance": {"stage": "synthesizer", "model": "m", "prompt_version": "p", "run_id": "r", "created_at": "2026-12-06T03:00:00Z"},
+    "selection": {
+        "mode": "pure_relevance",
+        "papers": [{"paper_id": "arxiv:1", "role": "relevance"}, {"paper_id": "arxiv:2", "role": "relevance"}],
+        "on_air_disclosure": "These were this week's most relevant papers; they were not chosen to fit together.",
+    },
+    "shared_theme_status": "no_shared_theme",
+    "themes": [],
+    "agreements": [],
+    "conflicts": [],
+    "comparisons": [],
+    "outliers": [{"paper_id": "arxiv:1", "why_it_does_not_fit": "x"}, {"paper_id": "arxiv:2", "why_it_does_not_fit": "y"}],
+    "scope_attestation": "claims_limited_to_selected_papers_no_field_trends",
+}
+
+
+def test_no_theme_synthesis_validates():
+    assert errors("synthesis.schema.json", SYNTH) == []
+
+
+def test_no_theme_with_themes_rejected():
+    doc = copy.deepcopy(SYNTH)
+    doc["themes"] = [{
+        "theme_id": "T1", "statement": "s", "papers": ["arxiv:1", "arxiv:2"],
+        "supporting_claims": [{"paper_id": "arxiv:1", "claim_id": "C1"}, {"paper_id": "arxiv:2", "claim_id": "C1"}],
+        "support_level": "mixed", "caveats": [],
+    }]
+    assert errors("synthesis.schema.json", doc)
+
+
+def test_single_paper_theme_rejected():
+    doc = copy.deepcopy(SYNTH)
+    doc["shared_theme_status"] = "themes_found"
+    doc["themes"] = [{
+        "theme_id": "T1", "statement": "s", "papers": ["arxiv:1"],
+        "supporting_claims": [{"paper_id": "arxiv:1", "claim_id": "C1"}],
+        "support_level": "mixed", "caveats": [],
+    }]
+    assert errors("synthesis.schema.json", doc)
+
+
+def test_revision_requires_responses():
+    doc = copy.deepcopy(SYNTH)
+    doc["revision"] = 1
+    assert errors("synthesis.schema.json", doc)
+
+
+CRITIC = {
+    "schema_version": "0.1.0",
+    "review_id": "rev-1",
+    "episode_id": "weekly-2026-12-06",
+    "mode": "synthesis",
+    "target": {"kind": "synthesis", "id": "syn-1", "revision": 0},
+    "loop": 1,
+    "provenance": {"stage": "critic", "model": "m2", "prompt_version": "p", "run_id": "r", "created_at": "2026-12-06T03:10:00Z"},
+    "checks_performed": [{"check": "false_trend_check", "result": "fail"}],
+    "findings": [{
+        "finding_id": "F1", "severity": "blocking", "category": "false_trend",
+        "location": {"pointer": "/themes/0/statement"}, "explanation": "e", "required_change": "c",
+    }],
+    "verdict": "revise",
+    "approved_content": [],
+    "sources_consulted": [],
+}
+
+
+def test_critic_revise_validates():
+    assert errors("critic_findings.schema.json", CRITIC) == []
+
+
+def test_critic_cannot_approve_with_blocking_finding():
+    doc = copy.deepcopy(CRITIC)
+    doc["verdict"] = "approve"
+    assert errors("critic_findings.schema.json", doc)
+
+
+def test_critic_cannot_request_third_loop():
+    doc = copy.deepcopy(CRITIC)
+    doc["loop"] = 2
+    assert errors("critic_findings.schema.json", doc)
+
+
+def test_wording_approval_needs_wording():
+    doc = copy.deepcopy(CRITIC)
+    doc["approved_content"] = [{"pointer": "/themes/0", "status": "approved_with_wording"}]
+    assert errors("critic_findings.schema.json", doc)
+
+
+SCRIPT_BLOCK_OK = {"block_id": "S1B1", "block_type": "content", "text": "The authors report a small gain.", "sources": ["rev-1#/claims/0"]}
+
+
+def _script(block):
+    return {
+        "schema_version": "0.1.0", "episode_id": "weekly-2026-12-06", "episode_type": "weekly",
+        "title": "t", "episode_date": "2026-12-06", "target_minutes": 25,
+        "provenance": {"stage": "script_writer", "model": "m", "prompt_version": "p", "run_id": "r", "created_at": "2026-12-06T03:20:00Z"},
+        "critic_reviews": ["rev-1"],
+        "segments": [{"segment_id": "S1", "kind": "intro", "chapter_title": "Intro", "papers": [], "blocks": [block]}],
+        "pronunciations": [], "show_notes": {"summary": "s", "papers": []},
+    }
+
+
+def test_script_validates():
+    assert errors("script.schema.json", _script(SCRIPT_BLOCK_OK)) == []
+
+
+def test_content_block_must_cite_sources():
+    b = dict(SCRIPT_BLOCK_OK, sources=[])
+    assert errors("script.schema.json", _script(b))
+
+
+def test_latex_rejected_in_spoken_text():
+    b = dict(SCRIPT_BLOCK_OK, text="significance of $5\\sigma$")
+    assert errors("script.schema.json", _script(b))
