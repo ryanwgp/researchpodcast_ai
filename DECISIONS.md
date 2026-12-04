@@ -84,8 +84,70 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D3. Weekly episode is scheduled for Sunday; on-demand is for deep dives only
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** The weekly episode is produced automatically every Sunday and is in the feed for listening during the following week. Fetch, filter and reader stages run on a light schedule through the week so notes are cached before Sunday. On-demand runs exist only for deep dives (and reruns). Exact Sunday run time and timezone: to be set at build time.
+
+**Reasoning:**
+- The handover made the expensive stages on-demand to save tokens, but synthesis, critic and script cost roughly $1 per episode, so token savings no longer justify on-demand for the weekly episode.
+- On-demand weekly episodes would mean a 10 to 20 minute wait before listening. A scheduled episode is ready when Ryan is.
+- The handover's hybrid model still holds: cheap stages cached through the week, expensive stages run once per episode.
+
+**Trade-off accepted:** an episode is generated every Sunday even in a week Ryan doesn't listen (about $1 plus TTS). Slot rules already prevent filler in slow weeks.
+
+---
+
+## D4. On-demand deep dives via Lambda function URL; capture UX is an open feature
+
+**Status:** Decided for MVP (2026-12-04); capture UX open for refinement
+
+**Choice:**
+- MVP trigger: an iOS Shortcut (including from the share sheet, so an arXiv page or link can be shared straight into it) sends a POST to a Lambda function URL, which starts an ECS task for the deep dive.
+- Protections: secret token, one run at a time, weekly cap on on-demand runs, duplicate requests rejected.
+- Request inputs (initial): `type` (`deep_dive` | `rerun`), `arxiv_id` or URL, optional free-text focus ("what I want to understand").
+- The request API is designed so a future lightweight app can use the same contract.
+
+**Reasoning:** Lambda function URL is cheap, simple and good AWS practice. The iOS share sheet gives a natural capture point with no app to build. Ryan uses an iPhone.
+
+**Open feature: deep-dive capture and lightweight app.** Ryan wants to consider a lightweight app. To be refined:
+- What the user captures (paper, focus question, priority, "add to next weekly" vs "make now").
+- Delivery format of a deep dive (separate feed item, length, same explainer structure).
+- App form. Claude's recommendation: a web app installed to the iPhone home screen (PWA) on S3 + CloudFront with Cognito sign-in, calling an API Gateway HTTP API with a JWT authorizer. Estimated cost near $0 per month. A native iOS app needs the $99/year Apple Developer Program for persistent installs and a Mac with Xcode, so it is not recommended.
+- The app is most valuable as the feedback surface (rating segments, open question 9) and digest viewer, not only as a trigger.
+- Sequencing: after the pipeline and rubric are validated (handover build steps 4 and 5), not before.
+
+**Trade-off accepted:** a public endpoint protected by a token in the MVP. When the app arrives, move to API Gateway with proper user authentication.
+
+---
+
+## D5. Critic audits every segment, not only the ML synthesis
+
+**Status:** Decided (2026-12-04), Ryan deferred to Claude's recommendation
+
+**Choice:** The critic runs in two modes. Synthesis mode audits the ML synthesis (theme support, contradictions, false trends, overstated wording). Explainer mode audits each single-paper explainer's input (physics and brain segments): does each claim rating match the quoted evidence, are overreach patterns missed, is the wording stronger than the rating. The script writer only receives critic-approved content for every segment.
+
+**Reasoning:** As originally drawn, the critic sat after the synthesizer only, and only ML is synthesized. The brain/consciousness segment, where the handover expects overreach most often, would have had no adversarial check.
+
+**Cost:** roughly $0.10 to $0.30 per explainer paper, about $0.50 to $1 per week. Within constraints.
+
+**Trade-off accepted:** small extra cost and a second critic prompt to calibrate.
+
+---
+
+## D6. Synthesis claims are scoped to the selected papers; no field-trend claims in MVP
+
+**Status:** Decided (2026-12-04), Ryan deferred to Claude's recommendation
+
+**Choice:** The synthesizer may describe relationships among the selected papers only: shared themes, agreements, conflicts, outliers. It may not make field-level trend claims ("the field is moving toward...") in the MVP. "No shared theme" is a normal, expected output. This is enforced in the synthesis schema and checked by the critic.
+
+**Reasoning:** The relevance filter selects papers matching Ryan's interest profile, so they resemble each other by construction. Apparent themes across three filter-picked papers reflect the profile more than the field. The critic cannot catch this by checking evidence, because the shared evidence is real.
+
+**Trade-off accepted:** episodes may sound less sweeping. That is the intended behaviour under the honest-framing goal.
+
+---
+
 ## Open
 
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
-- **Issue A (raised by Claude):** extend the critic to audit single-paper explainers, not only the ML synthesis. Pending.
-- **Issue B (raised by Claude):** restrict synthesis to relationships among the selected papers; no field-level trend claims; "no shared theme" is a normal output. Pending.
