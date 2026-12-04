@@ -1,0 +1,51 @@
+# DRAFT: drafted by Claude from handover.md. Ryan to edit description and keywords and supply examples.
+tranche: brain
+name: Brain and consciousness
+rank: 3
+slots: 1
+
+sources:
+  arxiv_categories: [q-bio.NC]
+  biorxiv_collections: [neuroscience]
+  window_days: 7
+
+description: >
+  I want to follow research on how the brain produces mind and consciousness:
+  theories of consciousness and attempts to test them, how neural activity
+  relates to perception and thought, and where neuroscience and AI inform each
+  other. This is the area where I'm most wary of hype, so I value papers that
+  are clear about what they measured, in which species, and how far the
+  conclusions can honestly reach.
+
+keywords:
+  high:
+    - theories of consciousness and empirical tests of them
+    - neural correlates of consciousness
+    - predictive processing and predictive coding in the brain
+    - links between brain computation and AI models
+  medium:
+    - memory, learning and plasticity mechanisms
+    - perception and attention
+    - large-scale brain dynamics and neural recordings in humans
+  low:
+    - computational models of single neurons or circuits, when tied to a cognitive question
+
+negative_signals:
+  - Animal or cell results framed as conclusions about humans
+  - Theory presented as a finding
+  - Very small samples with broad claims
+  - Clinical or disease-focused studies (belongs to biology and health tranche, later)
+
+examples:
+  wanted: []      # TODO(Ryan): 3 to 5 real papers
+  not_wanted: []  # TODO(Ryan): 3 to 5 real papers
+
+quality_bar: >
+  The paper states what was measured, in which organism or population, with
+  what sample size, and keeps its conclusions within that. Bonus for human
+  data, pre-registration or replication. The slot stays empty in a week with
+  no paper clearing this bar.
+
+selection:
+  mode: pure_relevance   # single-paper explainer (handover section 6)
+  note: this segment is where overreach is expected most often; the explainer-mode critic (D5) applies

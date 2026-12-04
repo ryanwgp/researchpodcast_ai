@@ -1,0 +1,71 @@
+# DRAFT: drafted by Claude from handover.md. Ryan to edit description and keywords and supply examples.
+tranche: ml
+name: ML and new architectures
+rank: 1
+slots: 3
+
+sources:
+  arxiv_categories: [cs.LG, cs.AI, stat.ML, cs.NE, cs.CL]  # cs.CL and cs.CV pending open question 11
+  window_days: 7
+
+description: >
+  I want to understand where machine learning architectures are going beyond
+  the standard transformer recipe. I care most about new ideas in how models
+  are built and how they learn: world models, state space models, predictive
+  architectures, neuro-symbolic approaches, and other alternatives or hybrids.
+  I'm interested in papers that test a real idea with honest evidence, including
+  negative or mixed results, more than papers that post a slightly better score
+  on a familiar benchmark. I'm not a specialist, so I value papers whose core
+  claim can be explained clearly and checked against what they actually show.
+
+keywords:
+  high:
+    - world models
+    - state space models (for example Mamba-style, S4-style)
+    - predictive / joint-embedding predictive architectures (JEPA-style)
+    - neuro-symbolic methods
+    - alternatives or hybrids to the transformer architecture
+    - architectures for long context or memory
+  medium:
+    - recurrent and linear-attention models
+    - learning dynamics and scaling behaviour of new architectures
+    - reasoning or planning built into the architecture (not prompting)
+    - energy-based and diffusion-style models used beyond image generation
+    - agents that learn a model of their environment
+  low:
+    - efficiency methods (quantisation, distillation, sparsity) when tied to an architecture question
+    - interpretability of new architectures
+
+negative_signals:
+  - Small improvement on a standard benchmark as the main contribution ("benchmark chasing")
+  - Prompt-engineering techniques without an architectural or learning insight
+  - Surveys and position papers  # Ryan: keep or drop?
+  - Application papers that use an existing model unchanged on a new dataset
+  - Claims of general capability backed only by benchmark scores
+  - Very large-scale results with no released code, weights or ablations
+
+examples:
+  wanted:
+    # - id: "arXiv:XXXX.XXXXX"
+    #   reason: "why I'd want this"
+    []  # TODO(Ryan): 3 to 5 real papers
+  not_wanted:
+    []  # TODO(Ryan): 3 to 5 real papers, with a reason each
+
+quality_bar: >
+  The paper makes a clear, checkable claim about an architecture or learning
+  method and supports it with experiments that include baselines. Top-ranked
+  tranche: all 3 slots are normally filled, but a slot stays empty rather than
+  taking a paper labelled "no" by the coarse pass.
+
+selection:
+  mode: C   # DECISIONS D14
+  preferred: anchor_plus_context
+  anchor_plus_context:
+    anchor: most relevant paper of the week
+    companions:
+      - one paper that supports, extends or replicates the anchor's approach
+      - one paper that competes with or challenges it (different approach to the same problem, or contrary evidence)
+    requires: both companions are labelled "strong" or "possible" AND genuinely address the same problem as the anchor
+  fallback: pure_relevance   # top 3 by relevance; synthesis reports honestly, often "no shared theme"
+  disclose_on_air: true      # the episode states which mode was used and why these papers were chosen

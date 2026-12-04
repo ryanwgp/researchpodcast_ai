@@ -287,5 +287,25 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D14. Interest profiles and paper selection
+
+**Status:** Decided (2026-12-04)
+
+**ML selection mode C:** each week, prefer "anchor plus context" (the most relevant paper, plus one that supports or extends it and one that competes with or challenges it, all genuinely addressing the same problem). If no strong connected set exists, fall back to pure relevance and let synthesis report honestly, often "no shared theme". The episode states on air which mode was used and why the papers were chosen. Synthesis compares; it does not find trends (D6).
+
+**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar, selection rules), merged at run time with watched topics from DynamoDB (D11).
+
+**Two-stage selection:**
+1. Haiku 5.5 coarse pass over every abstract (batched): `strong` / `possible` / `no` with a one-line reason.
+2. Sonnet 5.5 rerank of the shortlist (~20 per tranche) against the full profile: fills slots, applies mode C for ML, writes a selection rationale that goes into the show notes. Est. extra cost $0.10 to 0.20/week.
+
+**Reasoning:** Comparison across deliberately related papers is honest and useful; implied trends are not. Example papers anchor taste better than descriptions. A rerank on a short list gives better slot decisions than a single cheap pass.
+
+**Trade-offs accepted:** less breadth in anchor-plus-context weeks; more complex selection logic; Ryan must supply example papers before calibration.
+
+**Status of profiles:** drafts written by Claude from the handover (2026-12-04). Ryan to edit descriptions and keywords and add real example papers. Example IDs must never be invented.
+
+---
+
 ## Open
 
