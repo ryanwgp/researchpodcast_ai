@@ -47,9 +47,45 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D1. Runtime: AWS
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** AWS. Scheduled and on-demand pipeline runs as ECS tasks on Fargate (CPU only). AWS Organizations with a management account (billing and governance only) and one workload account for this project. No NAT gateway or other always-on billed networking; tasks run in public subnets with outbound-only access. AWS Budgets from day one. GPU deferred until the TTS listening bake-off shows it is needed.
+
+**Reasoning:**
+- P2 narrowed the choice to AWS, GCP or Azure. Azure is out.
+- Ryan already gets GCP experience through work. AWS fills the gap, and client environments he deploys into are frequently AWS.
+- AWS complexity (multi-account, IAM, networking) is the learning value here, since it mirrors client landing zones.
+- Compute cost for this workload is near zero on any of the three, so cost did not decide it.
+
+**Trade-offs accepted:**
+- Most admin effort of the three, and no default hard spending cap; mitigated by budgets, guardrail policies and avoiding always-on resources.
+- Hardest GPU path (Fargate has no GPU). If GPU TTS is needed, options are AWS Batch on EC2 GPU instances or an external GPU inference service for the TTS stage only.
+- Control Tower deliberately not used at the start: it enables paid services (Config, extra CloudTrail) that are overkill at personal scale. Can be added later as a learning exercise.
+
+---
+
+## D2. AWS foundation lives in a separate platform repo and session
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** The shared AWS foundation (organization, identity, guardrails, budgets, Terraform state, reusable modules, account creation) is built in its own repository with its own Claude Code sessions. This repo contains only the podcast pipeline and its per-project infrastructure, and consumes a small set of outputs from the platform (account ID, deploy role ARN, state backend, module versions). Handover brief: `handoffs/aws-platform-handover.md`.
+
+**Reasoning:**
+- Different lifecycles: the foundation changes rarely and carefully, the pipeline weekly.
+- Different blast radius and permissions: organization-level changes need admin rights the pipeline must never hold. This mirrors the platform-team / application-team split in client environments.
+- Better LLM practice: focused context per repo (own CLAUDE.md), and organization-level credentials kept out of the pipeline session.
+- Reuse: later personal projects consume the platform instead of copying it.
+
+**Trade-off accepted:** a cross-repo interface to maintain, and two sessions to coordinate. Kept small by limiting the platform's published outputs.
+
+**Sequencing:** pipeline functional design (this repo) does not depend on AWS existing and continues in parallel. The two meet at build step 4 (first deploy of fetch, filter and reader).
+
+---
+
 ## Open
 
-- **Q1 Runtime host:** narrowed by P2 to AWS, GCP or Azure. Choice pending; the main deciding input is which cloud has the most professional relevance for Ryan.
 - **TTS provider:** provisional proposal is a pluggable TTS interface, Kokoro as default (CPU, Apache 2.0), final choice after a listening bake-off. Pending Ryan's confirmation.
 - **Issue A (raised by Claude):** extend the critic to audit single-paper explainers, not only the ML synthesis. Pending.
 - **Issue B (raised by Claude):** restrict synthesis to relationships among the selected papers; no field-level trend claims; "no shared theme" is a normal output. Pending.
