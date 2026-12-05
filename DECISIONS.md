@@ -47,6 +47,14 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## P3. Self-contained: one application for everything the listener sees (design principle)
+
+**Status:** Decided (2026-12-05). Stated by Ryan; first applied in D16.
+
+Everything the listener reads, requests, rates or is told about comes through the product itself: the podcast feed and the companion app. No Notion, no email digest, no separate notification channel. Until the app exists, the feed carries what the app will later carry. AWS account-level alerts (budgets, platform alarms) are administration of the cloud account, not part of the product, and are exempt.
+
+---
+
 ## D1. Runtime: AWS
 
 **Status:** Decided (2026-12-04)
@@ -86,7 +94,7 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ## D3. Weekly episode is scheduled for Sunday; on-demand is for deep dives only
 
-**Status:** Decided (2026-12-04)
+**Status:** Decided (2026-12-04). Timing and failure handling refined by D23 (ready by Monday 08:00 Eastern).
 
 **Choice:** The weekly episode is produced automatically every Sunday and is in the feed for listening during the following week. Fetch, filter and reader stages run on a light schedule through the week so notes are cached before Sunday. On-demand runs exist only for deep dives (and reruns). Exact Sunday run time and timezone: to be set at build time.
 
@@ -430,6 +438,62 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 - The rerank enforces the brain-over-physics overlap rule (D20) through an `excluded` reason, `belongs_to_other_tranche`.
 
 **Reasoning:** every stage with a model now has a written contract and prompt, so the pipeline can be built and calibrated end to end.
+
+---
+
+## D23. Weekly run timeline and failure handling
+
+**Status:** Decided (2026-12-05)
+
+**Requirement (Ryan):** the weekly episode is ready to listen to by **Monday 08:00 US Eastern**.
+
+**Timeline (America/New_York; EventBridge Scheduler runs in that time zone, so daylight saving is handled):**
+
+| When | What |
+|---|---|
+| Daily, Mon to Fri | Fetch new listings and run the coarse filter; results cached (D3) |
+| Sun 06:00 | Main run: rerank, reader, synthesis, critic, script, TTS. Expected 1 to 2 hours. Starts after arXiv's last announcement of the week (Thursday 20:00) and before the next (Sunday 20:00), so the window is exactly one announcement week. |
+| Sun 12:00 | Retry pass 1: resume any failed or missing stage |
+| Sun 20:00 | Retry pass 2 |
+| Mon 05:00 | Cut-off: publish whatever has passed |
+| Mon 08:00 | Deadline, with three hours of margin |
+
+If everything succeeds on Sunday morning the episode publishes then; the retry passes and cut-off only act on unfinished runs.
+
+**Failure handling: publish what passed (option B), with retries before the cut-off.**
+- Each segment succeeds or fails on its own after selection.
+- **Transient failures** (network, API overload, arXiv or bioRxiv down, TTS crash) are retried within a stage with backoff, then by the retry passes.
+- **Persistent failures** (note quarantined after 3 attempts, critic excludes all content) are not retried with the same paper. A single-paper slot (physics, brain) is refilled once from the rerank's ranked list if the next paper plausibly clears the quality bar; otherwise the slot is empty. In ML, if a context paper fails the synthesis runs on the remaining papers (minimum two); if the anchor fails, selection falls back to pure relevance. Any substitution is disclosed on air.
+- At the cut-off, the episode publishes with the segments that passed. The script includes one plain spoken line for each missing segment ("the brain paper didn't get through review this week"), with the reason in the show notes.
+- If no content segment passed, no episode is published; the listener is told through the product (D24).
+- Retry passes count toward the run's cost ceiling (open question, to be decided next).
+
+**Reasoning:** Monday 08:00 leaves almost a full day of slack after a Sunday morning run, so waiting out transient outages costs nothing, while persistent failures should not hold the episode. Treating a failed segment like an empty slot reuses rules that already exist (D5, D14) and keeps the product honest about gaps.
+
+**Trade-off accepted:** an occasional thinner episode; substitution logic in selection.
+
+---
+
+## D24. Notifications through the product only
+
+**Status:** Decided (2026-12-05). Applies P3.
+
+**Before the app exists:** the feed is the notification channel.
+- A partial episode says on air what is missing, and its show notes carry a short run report (which segment, which stage, why).
+- A week with no content publishes a short notice item in the feed instead of an episode: about 20 seconds of speech plus show notes explaining what failed. Apple Podcasts shows it like any new episode.
+- Deep dives: a finished deep dive appears as its own feed item (D11). A failed one publishes a short notice item. Topic deep dives that need candidate selection are handled by the iOS Shortcut, which polls the request status.
+
+**With the app:**
+- An in-app inbox lists events, and the episode list shows run status (DynamoDB episode status, D21).
+- Push notifications for: weekly episode published (and whether anything is missing), no episode this week, deep-dive candidates ready to pick, deep dive ready, deep dive failed.
+- Push is sent through Expo's push service, which forwards to Apple's push service (APNs). Any iPhone push has to go through Apple's service; from the listener's side it is still the app. AWS-native alternative: SNS mobile push to APNs directly, more setup, more AWS learning. Default: Expo push, revisit at app build.
+- Not notified: quarantine items and retries that recovered. They appear in an in-app run log, not as alerts.
+
+**Exempt (P3):** AWS Budgets and platform alarms email the account owner. They concern the cloud account, not the product.
+
+**Reasoning:** Ryan wants one self-contained product. The feed is already on the phone and already notifies on new items, so it covers the gap until the app exists without adding a channel.
+
+**Trade-off accepted:** before the app, a run that fails so badly it cannot publish even a notice (for example the feed upload itself fails) is silent until Monday morning. A CloudWatch alarm on that case emails the account owner under the P3 exemption.
 
 ---
 

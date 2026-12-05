@@ -60,6 +60,9 @@ App and API:
 | A7 | Pick candidates | UpdateItem request META: set `selected`, status `awaiting_selection` to `running` (conditional) |
 | A8 | Watch, re-weight or stop watching a topic | Put or Update `WATCH` / `TOPIC#{slug}` |
 | A9 | Paper detail (metadata, which episodes, notes) | Query `PAPER#{id}` |
+| A10 | Notification inbox, newest first (D24) | Query `INBOX`, descending |
+| A11 | Register or refresh the phone's push token | PutItem `DEVICE` / `TOKEN#{hash}` |
+| P11 | Unfinished runs at a retry pass or the cut-off (D23) | Query GSI1 `RUNS#unfinished` |
 
 The app never talks to DynamoDB directly. It calls the API (Lambda), which runs these operations. That keeps credentials off the phone and lets the API enforce the status rules.
 
@@ -71,7 +74,7 @@ The app never talks to DynamoDB directly. It calls the API (Lambda), which runs 
 | Alias | `ALIAS#{doi or source_id}` | `ALIAS` | | | follows paper |
 | Consideration | `PAPER#{paper_id}` | `CONS#{episode_id}#{tranche}` | `POOL#{episode_id}#{tranche}` | `{coarse_label}#{rank:03}#{paper_id}` | 90 days if `no` |
 | Note index | `PAPER#{paper_id}` | `NOTE#{version}#{created_at}` | `NOTES#{tranche}` | `{created_at}#{paper_id}` | |
-| Episode | `EPISODE#{episode_id}` | `META` | `EPISODES` | `{published_at or created_at}` | |
+| Episode | `EPISODE#{episode_id}` | `META` | `RUNS#unfinished` while running, `EPISODES` once published | `{created_at}`, then `{published_at}` | |
 | Segment | `EPISODE#{episode_id}` | `SEG#{nn}` | | | |
 | Stage run | `EPISODE#{episode_id}` | `RUN#{stage}#{item}` | | | |
 | Quarantine | `EPISODE#{episode_id}` | `QUAR#{stage}#{created_at}` | `QUARANTINE#open` (removed when resolved) | `{created_at}` | |
@@ -80,6 +83,8 @@ The app never talks to DynamoDB directly. It calls the API (Lambda), which runs 
 | Candidate | `REQUEST#{request_id}` | `CAND#{nn}` | | | 7 days |
 | Watched topic | `WATCH` | `TOPIC#{slug}` | | | |
 | Job marker | `JOB#{job_name}` | `LAST` | | | |
+| Notification | `INBOX` | `{created_at}#{event}` | | | 180 days |
+| Device | `DEVICE` | `TOKEN#{token_hash}` | | | |
 
 IDs: `paper_id` and `episode_id` follow `schemas/common.schema.json`. `request_id` is `rq-` plus a sortable time-based ID. Timestamps are ISO 8601 UTC strings, which sort correctly as text.
 
@@ -90,7 +95,7 @@ Only small, queryable fields live here. Anything long is an S3 key (D16).
 - **Paper:** `source`, `version`, `title`, `primary_category`, `categories`, `published`, `intake` (weekly_fetch, deep_dive_specific, deep_dive_topic_search), `shortlisted` (bool), `metadata_s3_key` (set once shortlisted; full `paper_metadata` JSON lives in S3). Raw fetch results for the week land in S3 as one JSONL file per source and run (the "landing" layer), so nothing is lost even for papers never shortlisted.
 - **Consideration** (this is the selection history, D19): `tranche`, `keyword_guard_passed`, `coarse_label`, `coarse_reason`, `rerank_rank`, `selected`, `role` (paper_role enum), `rerank_rationale`. One item per paper per episode per tranche, so a quant-ph paper weighed by both physics and brain has two items, and `selected` is true on at most one (D20).
 - **Note index:** `note_s3_key`, `status` (valid, quarantined, superseded), `reader_prompt_version`, `module`, `model`, `rating_counts` (e.g. `{"supported": 2, "overclaimed": 1}`), `key_terms`, `intake`, `episode_ids`.
-- **Episode:** `kind` (weekly, deepdive, rerun), `status` (see below), `s3_prefix`, `audio_s3_key`, `duration_s`, `feed_guid`, `rating_token_hash` (D15 rating links; only the hash is stored), `selection_modes`, `cost_usd`, `request_id` for deep dives.
+- **Episode:** `kind` (weekly, deepdive, rerun), `status` (see below), `missing_segments`, `cutoff_at`, `s3_prefix`, `audio_s3_key`, `duration_s`, `feed_guid`, `rating_token_hash` (D15 rating links; only the hash is stored), `selection_modes`, `cost_usd`, `request_id` for deep dives.
 - **Segment:** `tranche`, `paper_ids`, `selection_mode`, `critic_verdict`, `critic_loops`, `digest_s3_key`, `script_s3_key`.
 - **Stage run:** `status` (running, done, failed, quarantined), `attempts`, `started_at`, `finished_at`, `output_s3_key`, `input_tokens`, `output_tokens`, `cost_usd`, `prompt_version`.
 - **Quarantine:** `stage`, `rules_failed` (e.g. V1, V11), `attempt`, `record_s3_key` (the `quarantine_record` JSON), `resolved_at`.
@@ -99,6 +104,8 @@ Only small, queryable fields live here. Anything long is an S3 key (D16).
 - **Candidate:** `paper_id`, `title`, `published`, `snippet`, `stance` (similar_approach, different_approach, appears_to_disagree; D11 asks that dissenting papers are offered), `expires_at`.
 - **Watched topic:** `phrase`, `weight` (high, medium, low, matching profile keyword levels), `tranches`, `active`, `added_at`, `source` (app, more_like_this, request).
 - **Job marker:** `last_run_at`, `cursor` (e.g. last rating timestamp consumed by the monthly profile proposal).
+- **Notification:** `event` (episode_published, no_episode, candidates_ready, deep_dive_ready, deep_dive_failed), `title`, `body`, `episode_id` or `request_id`, `pushed_at`, `read_at`.
+- **Device:** `expo_push_token` (stored encrypted at rest like everything else; the SK holds only its hash), `platform`, `registered_at`, `last_seen_at`. Tokens Apple reports as invalid are deleted.
 
 ## State machines
 
@@ -106,7 +113,7 @@ Status changes are conditional writes: the update only succeeds if the item is c
 
 Request: `submitted` → `searching` (topic only) → `awaiting_selection` (topic only) → `running` → `done` | `failed`. Specific-study requests skip straight from `submitted` to `running`. Watch-topic requests write a `TOPIC#` item and go straight to `done`.
 
-Episode: `planned` → `selecting` → `reading` → `synthesizing` → `critiquing` → `scripting` → `rendering` → `published` | `failed`. Single-paper deep dives skip `synthesizing`.
+Episode: `planned` → `selecting` → `reading` → `synthesizing` → `critiquing` → `scripting` → `rendering` → `published` | `notice_only` | `failed`. Single-paper deep dives skip `synthesizing`. A published episode with missing segments lists them in `missing_segments` (D23). `notice_only` means no content passed and a short notice item went to the feed instead (D24). While unfinished, the episode's `GSI1PK` is `RUNS#unfinished`, so retry passes and the Monday cut-off find it with one Query (P11); publishing moves it to `EPISODES`.
 
 ## Write order and consistency
 
