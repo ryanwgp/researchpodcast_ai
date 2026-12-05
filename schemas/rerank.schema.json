@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/rerank.schema.json",
+  "title": "Relevance rerank and slot selection",
+  "description": "Produced by [2b] the rerank (Sonnet) for one tranche's shortlist (D14, D15, D20). Fills the tranche's slots, may leave them empty, and records why. Selection rationales go into show notes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "episode_id", "tranche", "selection_mode", "mode_reason", "selected", "ranked", "excluded", "provenance"],
+  "properties": {
+    "schema_version": {"$ref": "common.schema.json#/$defs/schema_version"},
+    "episode_id": {"$ref": "common.schema.json#/$defs/episode_id"},
+    "tranche": {"$ref": "common.schema.json#/$defs/tranche"},
+    "selection_mode": {"type": "string", "enum": ["anchor_plus_context", "pure_relevance"]},
+    "mode_reason": {
+      "description": "Why this mode. For ML: why a connected set was or was not found.",
+      "type": "string", "maxLength": 500
+    },
+    "exploration_pick": {
+      "description": "True when code requested an exploration pick this week and one selected paper came from the 'possible' label (D15).",
+      "type": "boolean", "default": false
+    },
+    "selected": {
+      "description": "Papers that fill slots, at most the tranche's slot count (code checks, rule V14). May be empty when nothing clears the quality bar.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["paper_id", "role", "rationale", "quality_bar"],
+        "properties": {
+          "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
+          "role": {"$ref": "common.schema.json#/$defs/paper_role"},
+          "rationale": {"type": "string", "maxLength": 600, "description": "Listener-facing: why this paper, in plain words. Used in show notes."},
+          "quality_bar": {"type": "string", "maxLength": 300, "description": "How the abstract suggests it clears the profile's quality bar, or what the reader must confirm."}
+        }
+      }
+    },
+    "empty_slots_reason": {
+      "description": "Required when fewer papers are selected than slots.",
+      "type": "string", "maxLength": 400
+    },
+    "ranked": {
+      "description": "Every shortlisted paper not excluded, in order of relevance. Rank 1 is the most relevant.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["paper_id", "rank", "note"],
+        "properties": {
+          "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
+          "rank": {"type": "integer", "minimum": 1},
+          "note": {"type": "string", "maxLength": 200}
+        }
+      }
+    },
+    "excluded": {
+      "description": "Shortlisted papers removed before ranking, with the reason.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["paper_id", "reason", "note"],
+        "properties": {
+          "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
+          "reason": {"type": "string", "enum": ["belongs_to_other_tranche", "negative_signal", "below_quality_bar", "duplicate_or_superseded", "previously_covered"]},
+          "other_tranche": {"$ref": "common.schema.json#/$defs/tranche"},
+          "note": {"type": "string", "maxLength": 200}
+        },
+        "if": {"properties": {"reason": {"const": "belongs_to_other_tranche"}}},
+        "then": {"required": ["other_tranche"]}
+      }
+    },
+    "provenance": {"$ref": "common.schema.json#/$defs/provenance"}
+  }
+}

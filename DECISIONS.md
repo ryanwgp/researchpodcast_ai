@@ -401,5 +401,37 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 ---
 
+## D21. DynamoDB: single table, one overloaded GSI
+
+**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`.
+
+- One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
+- On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
+- Selection history is one "consideration" item per paper, episode and tranche: the weekly pool and the history are the same records.
+- Status changes for requests and episodes are conditional writes, so retries and double taps cannot move a status backwards.
+- The app reaches DynamoDB only through the API.
+
+**Reasoning:** designed from 19 listed access patterns, each served by one GetItem or Query. Single-table design lets the app's episode and request screens load in one call, and it is the DynamoDB skill most worth learning for client work (P2).
+
+**Alternative considered:** five small tables. Equally workable at this scale and easier to browse in the console; rejected mainly for learning value and the one-call screens.
+
+**Trade-off accepted:** the table is harder to read by eye; ad-hoc analysis would need an export to S3 and Athena.
+
+---
+
+## D22. Remaining prompts and two new stage contracts
+
+**Status:** Drafted (2026-12-05), not yet run. Calibration will change them.
+
+- Prompts drafted for every model stage: coarse filter, rerank, physics theory, physics experiment and brain field modules, synthesizer, script writer (with a rating-to-speech vocabulary), monthly profile proposal.
+- New schemas `relevance_coarse.schema.json` and `rerank.schema.json`, with rules V13 (one result per paper) and V14 (slot count, shortlist membership, one tranche per paper per week, empty-slot reason).
+- Check ID prefixes: `ml`, `theory`, `experiment`, `brain`. The schema pattern allows no underscore before the dot, so the module names `physics_theory` and `physics_experiment` cannot be prefixes.
+- Physics papers get both physics modules; the reader decides which applies after reading.
+- The rerank enforces the brain-over-physics overlap rule (D20) through an `excluded` reason, `belongs_to_other_tranche`.
+
+**Reasoning:** every stage with a model now has a written contract and prompt, so the pipeline can be built and calibrated end to end.
+
+---
+
 ## Open
 

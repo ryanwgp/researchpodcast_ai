@@ -52,6 +52,8 @@ Rules that JSON Schema cannot express. Each is a named function with its own tes
 | V10 | critic | Coverage: every theme, agreement, conflict, comparison and outlier (synthesis mode) or every claim and explainer field (explainer mode) appears in `approved_content` as approved, approved with wording, or excluded | Retry with errors; on final loop, missing items are treated as excluded and a warning is logged |
 | V11 | reader, synthesizer | If the request carried a focus question, `focus_response` is present and its `question` matches the request | Retry with errors |
 | V12 | reader | At most one note per `paper_id` + `paper_version`; a new version gets a new note | Reject write |
+| V13 | relevance coarse | Exactly one result per input paper, no unknown IDs | Retry with errors; papers still missing are labelled `possible` and logged |
+| V14 | rerank | `selected` has no more papers than the tranche's slots; every selected and ranked ID is in the shortlist; a paper is selected in at most one tranche per episode (D20); `empty_slots_reason` present when slots are left empty | Retry with errors |
 
 ## Retry and quarantine
 

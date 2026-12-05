@@ -211,10 +211,31 @@ def test_prompt_check_ids_match_schema():
     import re
     root = SCHEMA_DIR.parent
     pattern = re.compile(SCHEMAS["paper_note.schema.json"]["$defs"]["claim"]["properties"]["field_checks"]["items"]["properties"]["check_id"]["pattern"])
-    ids = re.findall(r"`(ml\.[a-z_]+)`", (root / "prompts/reader/modules/ml.md").read_text())
-    assert ids and all(pattern.match(i) for i in ids)
+    for module, prefix in [("ml", "ml"), ("physics_theory", "theory"), ("physics_experiment", "experiment"), ("brain", "brain")]:
+        text = (root / f"prompts/reader/modules/{module}.md").read_text()
+        ids = re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|", text, re.M)
+        assert ids and all(pattern.match(i) and i.startswith(prefix + ".") for i in ids), module
+        assert f"`{module}`" in text or module == "ml", f"{module} module must name its field_module value"
     allowed = set(SCHEMAS["critic_findings.schema.json"]["properties"]["checks_performed"]["items"]["properties"]["check"]["enum"])
     brief = (root / "prompts/critic/brief.md").read_text()
     used = set(re.findall(r"^\| `([a-z_]+)` \|", brief, re.M))
     assert used and used <= allowed
     assert allowed <= used, f"checks missing from brief: {allowed - used}"
+
+
+def test_relevance_outputs_validate():
+    prov = {"stage": "relevance_filter", "model": "m", "prompt_version": "p", "run_id": "r", "created_at": "2026-12-06T01:00:00Z"}
+    coarse = {"schema_version": "0.1.0", "tranche": "brain", "batch_id": "b1", "provenance": prov,
+              "results": [{"paper_id": "arxiv:2512.00001", "label": "strong", "reason": "high: predictive coding, human MEG"}]}
+    assert errors("relevance_coarse.schema.json", coarse) == []
+    coarse["results"][0]["label"] = "maybe"
+    assert errors("relevance_coarse.schema.json", coarse)
+    rerank = {"schema_version": "0.1.0", "episode_id": "weekly-2026-12-06", "tranche": "physics",
+              "selection_mode": "pure_relevance", "mode_reason": "single-paper explainers", "provenance": prov,
+              "selected": [{"paper_id": "arxiv:2512.00002", "role": "relevance", "rationale": "r", "quality_bar": "q"}],
+              "empty_slots_reason": "only one paper plausibly clears the bar",
+              "ranked": [{"paper_id": "arxiv:2512.00002", "rank": 1, "note": "n"}],
+              "excluded": [{"paper_id": "arxiv:2512.00003", "reason": "belongs_to_other_tranche", "other_tranche": "brain", "note": "criticality in cortex"}]}
+    assert errors("rerank.schema.json", rerank) == []
+    del rerank["excluded"][0]["other_tranche"]
+    assert errors("rerank.schema.json", rerank), "belongs_to_other_tranche must name the tranche"

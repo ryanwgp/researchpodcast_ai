@@ -48,3 +48,4 @@ quality_bar: >
 selection:
   mode: pure_relevance   # single-paper explainers, no synthesis (handover section 6)
   diversity: prefer the 2 papers to come from different subfields when both clear the bar
+  tranche_overlap: a physics-category paper whose central question is the brain, mind or consciousness goes to the brain tranche, never both in one week (D20)
