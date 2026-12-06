@@ -1,0 +1,501 @@
+# Decisions
+
+Running log of design decisions for Research Podcast AI. Decisions in `handover.md` section 2 are treated as settled unless revisited here. Each entry records the choice, the reasoning, and what was traded away.
+
+Status values: **Decided**, **Provisional** (direction set, final choice pending evidence), **Open**.
+
+---
+
+## P1. No dependency on local runtime environments (design principle)
+
+**Status:** Decided (2026-12-04)
+
+**Principle:** Every stage of the pipeline, scheduled and on demand, runs in a hosted, containerized environment. Nothing in the production path may depend on Ryan's own machines (no local cron, no local GPU, no locally stored notes or audio, no locally held credentials).
+
+**Reasoning:**
+- Episodes must be producible and triggerable while Ryan is away from his desk (walking, gaming), so the runtime cannot rely on a machine being on.
+- A single container image is reproducible: the same build runs in CI, in the cloud host, and for debugging, which removes "works on my machine" drift between calibration runs and production runs.
+- Keeps the host swappable: if the pipeline is packaged as a container, moving between hosts (for example GitHub Actions and Google Cloud Run Jobs) is a deployment change, not a code change.
+
+**Implications:**
+- All state (paper notes, episode artefacts, feed) lives in hosted storage, not on local disk.
+- Secrets live in the host's secret manager.
+- Any model component the pipeline runs itself (for example open-source TTS) must run inside the container on the host's CPU or GPU.
+- Local execution is allowed only as a developer convenience (running the same container image), never as a required part of producing an episode.
+
+**Trade-off accepted:** slightly more setup up front (container build, hosted storage, secrets) in exchange for independence from any personal hardware.
+
+---
+
+## P2. Runtime doubles as a reusable personal cloud platform and a learning vehicle (design principle)
+
+**Status:** Decided (2026-12-04)
+
+**Principle:** The hosted environment chosen for this project should also serve as the base for Ryan's other personal projects, and should be one of the mainstream clouds (AWS, GCP or Azure) so the skills transfer to professional settings.
+
+**Reasoning:**
+- AWS, GCP and Azure are the environments used across business sizes and industries; hands-on experience with one of them has value beyond this project. Learning is an explicit project goal (handover section 1, goal 5).
+- A shared platform (one billing account, budgets, container registry, secrets, infrastructure-as-code, CI/CD) lets later projects start from a working foundation instead of repeating setup.
+
+**Implications:**
+- Each project is its own container image and its own job or service, isolated per project (GCP project, AWS account or Azure resource group), on shared foundations. It is a shared platform, not a shared container.
+- Infrastructure is defined as code from the start so it is repeatable and reviewable.
+- Spending guardrails are part of the platform, not an afterthought: budget alerts at minimum, and avoidance of always-on billed components (managed NAT gateways, load balancers, idle GPU instances), which are the usual cost trap for personal cloud accounts.
+- Build only the foundations this project needs now; let the platform grow with the second project rather than designing for hypothetical ones.
+
+**Trade-off accepted:** more account administration (IAM, quotas, no default hard spending cap) than developer-focused platforms such as Modal or Fly.io, in exchange for transferable skills and reuse.
+
+---
+
+## P3. Self-contained: one application for everything the listener sees (design principle)
+
+**Status:** Decided (2026-12-05). Stated by Ryan; first applied in D16.
+
+Everything the listener reads, requests, rates or is told about comes through the product itself: the podcast feed and the companion app. No Notion, no email digest, no separate notification channel. Until the app exists, the feed carries what the app will later carry. AWS account-level alerts (budgets, platform alarms) are administration of the cloud account, not part of the product, and are exempt.
+
+---
+
+## D1. Runtime: AWS
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** AWS. Scheduled and on-demand pipeline runs as ECS tasks on Fargate (CPU only). AWS Organizations with a management account (billing and governance only) and one workload account for this project. No NAT gateway or other always-on billed networking; tasks run in public subnets with outbound-only access. AWS Budgets from day one. GPU deferred until the TTS listening bake-off shows it is needed.
+
+**Reasoning:**
+- P2 narrowed the choice to AWS, GCP or Azure. Azure is out.
+- Ryan already gets GCP experience through work. AWS fills the gap, and client environments he deploys into are frequently AWS.
+- AWS complexity (multi-account, IAM, networking) is the learning value here, since it mirrors client landing zones.
+- Compute cost for this workload is near zero on any of the three, so cost did not decide it.
+
+**Trade-offs accepted:**
+- Most admin effort of the three, and no default hard spending cap; mitigated by budgets, guardrail policies and avoiding always-on resources.
+- Hardest GPU path (Fargate has no GPU). If GPU TTS is needed, options are AWS Batch on EC2 GPU instances or an external GPU inference service for the TTS stage only.
+- Control Tower deliberately not used at the start: it enables paid services (Config, extra CloudTrail) that are overkill at personal scale. Can be added later as a learning exercise.
+
+---
+
+## D2. AWS foundation lives in a separate platform repo and session
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** The shared AWS foundation (organization, identity, guardrails, budgets, Terraform state, reusable modules, account creation) is built in its own repository with its own Claude Code sessions. This repo contains only the podcast pipeline and its per-project infrastructure, and consumes a small set of outputs from the platform (account ID, deploy role ARN, state backend, module versions). Platform repo: `ryanwgp/awsmain`. Handover brief: `handoffs/aws-platform-handover.md` (copied to that repo as `HANDOVER.md`).
+
+**Reasoning:**
+- Different lifecycles: the foundation changes rarely and carefully, the pipeline weekly.
+- Different blast radius and permissions: organization-level changes need admin rights the pipeline must never hold. This mirrors the platform-team / application-team split in client environments.
+- Better LLM practice: focused context per repo (own CLAUDE.md), and organization-level credentials kept out of the pipeline session.
+- Reuse: later personal projects consume the platform instead of copying it.
+
+**Trade-off accepted:** a cross-repo interface to maintain, and two sessions to coordinate. Kept small by limiting the platform's published outputs.
+
+**Sequencing:** pipeline functional design (this repo) does not depend on AWS existing and continues in parallel. The two meet at build step 4 (first deploy of fetch, filter and reader).
+
+---
+
+## D3. Weekly episode is scheduled for Sunday; on-demand is for deep dives only
+
+**Status:** Decided (2026-12-04). Timing and failure handling refined by D23 (ready by Monday 08:00 Eastern).
+
+**Choice:** The weekly episode is produced automatically every Sunday and is in the feed for listening during the following week. Fetch, filter and reader stages run on a light schedule through the week so notes are cached before Sunday. On-demand runs exist only for deep dives (and reruns). Exact Sunday run time and timezone: to be set at build time.
+
+**Reasoning:**
+- The handover made the expensive stages on-demand to save tokens, but synthesis, critic and script cost roughly $1 per episode, so token savings no longer justify on-demand for the weekly episode.
+- On-demand weekly episodes would mean a 10 to 20 minute wait before listening. A scheduled episode is ready when Ryan is.
+- The handover's hybrid model still holds: cheap stages cached through the week, expensive stages run once per episode.
+
+**Trade-off accepted:** an episode is generated every Sunday even in a week Ryan doesn't listen (about $1 plus TTS). Slot rules already prevent filler in slow weeks.
+
+---
+
+## D4. On-demand deep dives via Lambda function URL; capture UX is an open feature
+
+**Status:** Decided for MVP (2026-12-04); capture UX open for refinement
+
+**Choice:**
+- MVP trigger: an iOS Shortcut (including from the share sheet, so an arXiv page or link can be shared straight into it) sends a POST to a Lambda function URL, which starts an ECS task for the deep dive.
+- Protections: secret token, one run at a time, weekly cap on on-demand runs, duplicate requests rejected.
+- Request inputs (initial): `type` (`deep_dive` | `rerun`), `arxiv_id` or URL, optional free-text focus ("what I want to understand").
+- The request API is designed so a future lightweight app can use the same contract.
+
+**Reasoning:** Lambda function URL is cheap, simple and good AWS practice. The iOS share sheet gives a natural capture point with no app to build. Ryan uses an iPhone.
+
+**Open feature: deep-dive capture and lightweight app.** Ryan wants to consider a lightweight app. To be refined:
+- What the user captures (paper, focus question, priority, "add to next weekly" vs "make now").
+- Delivery format of a deep dive (separate feed item, length, same explainer structure).
+- App form. Claude's recommendation: a web app installed to the iPhone home screen (PWA) on S3 + CloudFront with Cognito sign-in, calling an API Gateway HTTP API with a JWT authorizer. Estimated cost near $0 per month. A native iOS app needs the $99/year Apple Developer Program for persistent installs and a Mac with Xcode, so it is not recommended.
+- The app is most valuable as the feedback surface (rating segments, open question 9) and digest viewer, not only as a trigger.
+- Sequencing: after the pipeline and rubric are validated (handover build steps 4 and 5), not before.
+
+**Trade-off accepted:** a public endpoint protected by a token in the MVP. When the app arrives, move to API Gateway with proper user authentication.
+
+---
+
+## D5. Critic audits every segment, not only the ML synthesis
+
+**Status:** Decided (2026-12-04), Ryan deferred to Claude's recommendation
+
+**Choice:** The critic runs in two modes. Synthesis mode audits the ML synthesis (theme support, contradictions, false trends, overstated wording). Explainer mode audits each single-paper explainer's input (physics and brain segments): does each claim rating match the quoted evidence, are overreach patterns missed, is the wording stronger than the rating. The script writer only receives critic-approved content for every segment.
+
+**Reasoning:** As originally drawn, the critic sat after the synthesizer only, and only ML is synthesized. The brain/consciousness segment, where the handover expects overreach most often, would have had no adversarial check.
+
+**Cost:** roughly $0.10 to $0.30 per explainer paper, about $0.50 to $1 per week. Within constraints.
+
+**Trade-off accepted:** small extra cost and a second critic prompt to calibrate.
+
+---
+
+## D6. Synthesis claims are scoped to the selected papers; no field-trend claims in MVP
+
+**Status:** Decided (2026-12-04), Ryan deferred to Claude's recommendation
+
+**Choice:** The synthesizer may describe relationships among the selected papers only: shared themes, agreements, conflicts, outliers. It may not make field-level trend claims ("the field is moving toward...") in the MVP. "No shared theme" is a normal, expected output. This is enforced in the synthesis schema and checked by the critic.
+
+**Reasoning:** The relevance filter selects papers matching Ryan's interest profile, so they resemble each other by construction. Apparent themes across three filter-picked papers reflect the profile more than the field. The critic cannot catch this by checking evidence, because the shared evidence is real.
+
+**Trade-off accepted:** episodes may sound less sweeping. That is the intended behaviour under the honest-framing goal.
+
+---
+
+## D7. Language and stack
+
+**Status:** Decided (2026-12-04)
+
+| Area | Choice |
+|---|---|
+| Language | Python 3.12+, `uv` for dependencies |
+| Stage contracts | JSON Schema files in `/schemas` are the source of truth; validated in code at every stage boundary; Pydantic models for in-code use |
+| Paper text | arXiv HTML first; if no HTML version, send the PDF directly to Claude (native PDF input) rather than building an extraction pipeline |
+| Orchestration | One Python CLI running the stages in sequence inside one Fargate task; every stage output persisted so a failed run resumes from the last completed stage |
+| Agentic stages | Anthropic SDK tool loop in our own container, with a small fixed tool set (fetch appendix, check code repo, re-read a section) |
+| Pipeline IaC | Terraform, consuming modules from `ryanwgp/awsmain` |
+| Container | Docker on a slim Python base; TTS model baked into the image |
+| Testing | pytest; fixture papers from the hand test set; schema validation of every stage output |
+| Frameworks | No LangChain/LangGraph or similar agent frameworks |
+
+**Reasoning:** Python is first-class for the arXiv, Anthropic and TTS libraries. Schema files keep the handoffs explicit and readable by prompts, code and a future app; the handover notes that most multi-agent failures are handoff failures. Native PDF input avoids an extraction pipeline at a token cost only for papers without HTML. A single CLI is the least infrastructure that works. Running the agent loop ourselves keeps everything on AWS and teaches more than a hosted agent service.
+
+**Trade-offs accepted:**
+- PDF fallback costs roughly 2 to 3 times the tokens of HTML for those papers.
+- Anthropic Managed Agents (hosted agent loop and sandbox) not used: we own the loop code in exchange for control, learning and no extra runtime billing.
+- Step Functions deferred (see below).
+
+**Later:** AWS Step Functions to orchestrate stages as separate tasks, once the pipeline works. Ryan wants this as AWS learning.
+
+---
+
+## D8. Model per stage
+
+**Status:** Decided (2026-12-04)
+
+| Stage | Model | Notes |
+|---|---|---|
+| Relevance filter | Claude Haiku 5.5 | Via the Message Batches API (50% price) since nothing waits on it |
+| Paper reader | Claude Sonnet 5.5 | Highest-impact lever if quality falls short: Opus 5.5 adds about $2/week |
+| Synthesizer | Claude Opus 5.5 | Notes-only input, hardest reasoning |
+| Critic | Claude Fable 5.2 | Deliberately a different and stronger model than the synthesizer |
+| Script writer | Claude Sonnet 5.5 | Strictly constrained rewrite for the ear |
+
+**Requirement (AI model design):** the critic must run on a different, stronger model than the synthesizer. A model reviewing output from its own family tends to share its blind spots; a separate call with an adversarial brief helps, a different stronger model helps more. Extra cost about $0.60/week over an Opus critic.
+
+**Requirement:** model IDs live in configuration, never in code, so any stage can be switched after calibration.
+
+**Estimated LLM cost:** roughly $4 to 5 per week (prices as published at time of decision; verify before build).
+
+**Trade-off accepted:** slightly higher critic cost for independence of review. Reader stays on Sonnet until calibration shows whether Opus is worth it.
+
+---
+
+## D9. Future companion app: React Native with Expo
+
+**Status:** Decided (2026-12-04); build timing per D4 (after pipeline and rubric are validated)
+
+**Choice:** The lightweight companion app (deep-dive capture, segment feedback, digest) is built with React Native and Expo (TypeScript), using Expo's cloud builds for iOS. Distribution to Ryan's own iPhone (development builds or TestFlight under the $99/year Apple Developer Program). App Store release is not a goal.
+
+**Reasoning:**
+- Ryan's goal is to learn mobile app design and build hands-on; he has worked on mobile apps only briefly, as a product owner.
+- No Mac required: development runs live on the iPhone, builds run on Expo's cloud Macs. Consistent with P1.
+- A native app can register a share-sheet extension, so capture from Safari or the arXiv site works without the Shortcut.
+- macOS virtual machines on non-Apple hardware breach Apple's licence, so emulators are ruled out.
+
+**Trade-offs accepted:** learning React Native and TypeScript rather than SwiftUI and Xcode. If Swift becomes a goal later, a Mac is needed. The home-screen web app (PWA) was the cheaper alternative but offers a thinner design and build experience and cannot appear in the share sheet.
+
+---
+
+## D10. Notes store: S3 for notes, DynamoDB as index; vector search deferred
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- Paper notes are schema-validated JSON files in S3 (one per paper and version), the system of record.
+- DynamoDB holds the index and state: paper status, tranche, week, episode membership, deep-dive requests, watched topics, and later segment feedback. It also serves the companion app.
+- Questions like "what have I heard about X?" are answered with a DynamoDB metadata/keyword filter followed by one Claude call over the matching notes.
+- Vector search is not a requirement. Ryan is interested in it as a learning topic; if added later, S3 Vectors is the low-cost route. Avoid OpenSearch Serverless (high minimum monthly cost).
+
+**Reasoning:** Notes stay human-readable and versioned; DynamoDB gives proper querying and a clean backend for the app at near-zero cost, and is a common pattern in client AWS environments. At roughly 600 notes per year (about 400k tokens), a filtered set of notes fits comfortably in one Claude request, so embeddings add infrastructure without need.
+
+**Trade-off accepted:** two stores to keep consistent (write the S3 note first, then the index entry; the index can be rebuilt from S3).
+
+**Note:** the in-app deep-dive input requirement (D11) adds entities to DynamoDB: requests and watched topics. Table design follows from D11.
+
+---
+
+## D11. Deep-dive and topic input
+
+**Status:** Decided (2026-12-04)
+
+**Requirement:** Ryan requests deep dives through an input interface (in the companion app, and in the MVP via the iOS Shortcut's text input), by entering a specific study, a keyword or a topic. The share-sheet extension is demoted to a possible later enhancement, considered only if this requirement fails feasibility or acceptance.
+
+**Supersedes:** the share-sheet capture idea in D4 and D9.
+
+**Details decided (2026-12-04):** all three intents are in scope.
+
+| Intent | Input | Pipeline | Est. cost |
+|---|---|---|---|
+| 1. Specific study | arXiv ID, link, DOI or title | Resolve paper, reader, critic (explainer mode), script, own feed item | ~$0.50 to 1 |
+| 2. Topic deep dive | Free-text topic or keyword | Search (arXiv API; OpenAlex or Semantic Scholar for bioRxiv/medRxiv and cross-source), return ~10 candidates, **Ryan picks 3 to 5**, reader on each, synthesis, critic, script, own feed item | ~$2 to 4 |
+| 3. Watch a topic | Keyword or phrase | No episode. Adds a weighted entry to the weekly relevance filter's interest profile | ~$0 |
+
+- **User picks candidates** for topic deep dives. The system never auto-selects. Reason: auto-selection picks papers that match the phrasing, so they agree by construction (the D6 false-trend risk, amplified).
+- Candidate lists include papers that appear to disagree or take a different approach, shown as such, so outliers are offered rather than filtered out.
+- D6 scoping and the critic's false-trend check apply to topic deep dives.
+- **Search window: last 12 months.** Older work makes "how well supported is this now" harder to judge because later work may supersede it.
+- MVP front end: iOS Shortcut (text input; pick-list from candidates). Later: companion app as a two-step search-then-select flow.
+
+**DynamoDB entities added:** request (type, input, status: submitted, searching, awaiting_selection, running, done, failed; linked papers and episode), candidate set (expires automatically via TTL after a few days), watched topic (phrase, weight, added date, active). Deep-dive paper notes share the notes store with weekly ones, marked by source. Single-table design to follow.
+
+---
+
+## D12. Text-to-speech
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- TTS is a pluggable interface; provider is a config setting.
+- Default to start: Kokoro (open-source, Apache 2.0), running on CPU inside the Fargate task.
+- Final provider chosen after a listening bake-off on one real 25-minute script: Kokoro, one low-cost cloud voice (OpenAI or Google), and one GPU open-source model.
+- The script writer outputs speech-ready text (no symbols or maths notation, acronyms handled, numbers written as spoken, IDs and links moved to show notes), backed by a small pronunciation lexicon.
+
+**Reasoning:** Cost is near zero with Kokoro; listening is the only real test of 25-minute fatigue. Technical-text normalisation affects quality more than the choice of voice.
+
+**Trade-off accepted:** Kokoro is less expressive than premium voices. If a GPU model wins the bake-off, it needs AWS Batch on EC2 GPU instances or an external GPU service (Fargate has no GPU), decided at that point.
+
+---
+
+## D13. Feed hosting and privacy
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** Private S3 bucket behind CloudFront (origin access control, bucket not publicly readable). Privacy by unguessable URL: feed and audio under a long random path prefix, stored as a secret and rotatable by redeploying. Hygiene: `<itunes:block>Yes</itunes:block>` so directories don't list it, `X-Robots-Tag: noindex`, no bucket listing. Main listening app: Apple Podcasts, added by URL.
+
+**Reasoning:** Works in every podcast app and keeps the offline download, speed control and resume that motivated RSS delivery. Content is commentary on public papers, so leak impact is low.
+
+**Trade-off accepted:** anyone with the URL can listen. HTTP basic auth via a CloudFront Function can be added later if wanted.
+
+**Episode features (to emit as standard so any podcast app benefits):** chapters per segment (ML, physics, brain, what to remember), a transcript generated from the script, show notes with links to every paper discussed.
+
+---
+
+## D14. Interest profiles and paper selection
+
+**Status:** Decided (2026-12-04)
+
+**ML selection mode C:** each week, prefer "anchor plus context" (the most relevant paper, plus one that supports or extends it and one that competes with or challenges it, all genuinely addressing the same problem). If no strong connected set exists, fall back to pure relevance and let synthesis report honestly, often "no shared theme". The episode states on air which mode was used and why the papers were chosen. Synthesis compares; it does not find trends (D6).
+
+**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar, selection rules), merged at run time with watched topics from DynamoDB (D11).
+
+**Two-stage selection:**
+1. Haiku 5.5 coarse pass over every abstract (batched): `strong` / `possible` / `no` with a one-line reason.
+2. Sonnet 5.5 rerank of the shortlist (~20 per tranche) against the full profile: fills slots, applies mode C for ML, writes a selection rationale that goes into the show notes. Est. extra cost $0.10 to 0.20/week.
+
+**Reasoning:** Comparison across deliberately related papers is honest and useful; implied trends are not. Example papers anchor taste better than descriptions. A rerank on a short list gives better slot decisions than a single cheap pass.
+
+**Trade-offs accepted:** less breadth in anchor-plus-context weeks; more complex selection logic; Ryan must supply example papers before calibration.
+
+**Status of profiles:** drafts written by Claude from the handover (2026-12-04). Ryan to edit descriptions and keywords and add real example papers. Example IDs must never be invented.
+
+---
+
+## D15. Feedback loop
+
+**Status:** Decided (2026-12-04)
+
+**Two signals, never mixed:**
+- **Interest** (was this paper worth my time) feeds the relevance filter via profiles.
+- **Trust** (did the assessment seem right) feeds reader and critic calibration only, via a calibration log reviewed with the test set (handover section 7). Never changes profiles.
+
+**Rating scheme, per segment:** thumbs up / thumbs down plus optional reason tags. Interest tags: great pick, not my interest, too technical, too basic. Trust tags: felt overhyped, felt too harsh, explanation unclear. "More like this" turns a paper into a watched topic or a `wanted` example.
+
+**Capture before the app:** rating links in each segment's show notes, pointing at the same Lambda used for deep dives, with a per-episode token. Tapping one in Apple Podcasts opens a browser tab and records the rating. The companion app (D9) later becomes the main feedback surface.
+
+**Applying feedback:** never automatic. Monthly (or every N ratings), Sonnet drafts a profile change proposal with its evidence and opens it as a pull request against `/profiles`. Ryan merges, edits or closes it.
+
+**Exploration slot:** about one week in four, one ML pick comes from `possible` rather than `strong`, labelled on air as an off-profile pick, to counter narrowing.
+
+**Reasoning:** Automatic weight updates narrow the filter toward the familiar (a filter bubble), at odds with wanting new architectures, and make filter behaviour opaque. Separating interest from trust stops "that seemed oversold" being learned as "not interested".
+
+**Trade-offs accepted:** browser-tab ratings are clunky until the app exists; profile improvements are slower because a human approves them.
+
+---
+
+## D16. Written digest lives in the companion app; one application for everything
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** No Notion or email digest. The companion app (D9) is the single application for the digest, deep-dive requests, watched topics and feedback. Each episode's digest (what-to-remember bullets, per-claim ratings, paper links, selection rationale) is stored as JSON in S3 next to the notes, indexed in DynamoDB, and served to the app through the same API.
+
+**Storage:** DynamoDB, consistent with D10. MongoDB was considered: Atlas has a free tier but adds a second vendor outside AWS; Amazon DocumentDB (MongoDB-compatible) has a high minimum monthly cost. Neither offers anything this workload needs that DynamoDB plus S3 does not, at near-zero cost.
+
+**Long-form content:** DynamoDB items are capped at 400 KB, so long-form content (paper notes, digests, scripts, transcripts, audio) is never stored in DynamoDB. It lives in S3 as JSON, text or MP3; DynamoDB holds only small index records with S3 keys, status and query fields. The API reads the index, then fetches the S3 object. No additional backend is needed. If full-text or semantic search over long-form content becomes a requirement, options in order of cost: Claude over DynamoDB-filtered notes (current plan), S3 Vectors, then a small Postgres on RDS (roughly $12 to 15/month). OpenSearch is avoided because of its minimum cost.
+
+**Interim until the app exists:** the digest content is also rendered into the episode's show notes and transcript (D13), so nothing is lost during the pipeline-first phase.
+
+**Implication for sequencing:** because the app is now the only place to read digests and give rich feedback, the first app release should be small and early once the pipeline produces stable output: digest viewer plus ratings first, deep-dive requests next.
+
+**Trade-off accepted:** no digest archive outside Ryan's own app; reading the digest depends on the app and its API being up.
+
+---
+
+## D17. Keep cs.CL and cs.CV in the ML tranche
+
+**Status:** Decided (2026-12-04)
+
+**Choice:** Both stay in the ML tranche. cs.CV papers pass to the LLM coarse filter only if a cheap keyword check in code matches an architecture or world-model keyword from the ML profile.
+
+**Reasoning:** Volume costs little (Haiku coarse pass, about $0.05 to 0.10 per week extra). cs.CV carries much JEPA-style and world-model work; cs.CL carries much language-model architecture work. Dropping them would cut into Ryan's top interests. Noise is handled by the keyword guard, negative signals and the Sonnet rerank.
+
+**Trade-off accepted:** a somewhat noisier shortlist; calibration will show whether the guards hold.
+
+---
+
+## D18. Quarantine, named validation rules, source adapters
+
+**Status:** Decided (2026-12-04)
+
+**Choice:**
+- **Quarantine:** every model output that fails parsing, schema validation or a validation rule is kept (raw output plus errors) as a `quarantine_record` in S3 with a DynamoDB index entry, including outputs later repaired on retry.
+- **Named validation rules:** rules JSON Schema cannot express live in one `validation/` module as named, tested functions (V1 to V12, listed in `schemas/README.md`), separate from stage code. Kept light: no rule versioning or formal audit log.
+- **Source adapters:** one adapter per external source (arXiv, bioRxiv/medRxiv, OpenAlex, Semantic Scholar) maps responses into `paper_metadata`. Adding a source means adding an adapter.
+
+**Reasoning:** borrowed from staged-integration practice Ryan knows: never lose what arrived, keep rules separate from flow, map sources into one canonical form. Quarantined outputs are the best material for improving prompts during calibration. No audit requirement applies, so the light version is enough.
+
+**Trade-off accepted:** a little more storage and code; quarantine needs occasional clean-up.
+
+---
+
+## D19. Schema revisions after first review
+
+**Status:** Decided (2026-12-04)
+
+- Spoken text allows ordinary symbols such as %; code expands them to words before TTS (rule V9). The schema still rejects LaTeX, markup and code characters. Avoids needless retries.
+- Critic coverage check (rule V10): code warns, and retries, when the critic leaves synthesis or note items neither approved nor excluded; on the final loop, unlisted items are treated as excluded.
+- Selection history lives in DynamoDB only; `paper_metadata.selection` keeps the latest.
+- Optional `focus_response` on paper notes and syntheses answers a deep-dive focus question, including whether the paper actually addresses it (rule V11).
+
+---
+
+## D20. Brain tranche widened to physics of the brain
+
+**Status:** Decided (2026-12-04). Description changed by Ryan; criteria rewritten by Claude to follow it.
+
+- `profiles/brain.yaml` description now includes theoretical and applied physics. Keywords, sources, negative signals and quality bar rewritten to match.
+- Sources add physics.bio-ph, cond-mat.dis-nn, nlin.AO and quant-ph, behind a keyword guard (title or abstract must mention brain, neural, consciousness and similar). Same pattern as the cs.CV guard in D17.
+- A paper goes to one tranche per week. Physics-category papers whose central question is the brain or consciousness go to the brain tranche; the rerank decides.
+- Quality bar: theoretical and physics-based papers must connect to neural or behavioural data or make a testable prediction. Physics analogies presented as mechanisms, untestable quantum consciousness claims and complexity measures relabelled as consciousness are negative signals.
+- The brain field module (reader prompt) gets physics-specific checks: analogy versus mechanism, testable predictions, validation of complexity measures.
+
+**Reasoning:** physics-led consciousness work is where hype risk is highest, so widening the net only works if the bar rises with it. The guard keeps four broad physics categories from flooding the Haiku filter.
+
+**Trade-off accepted:** more candidate papers for one slot; some quant-ph papers will be weighed by two tranches before assignment.
+
+---
+
+## D21. DynamoDB: single table, one overloaded GSI
+
+**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`.
+
+- One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
+- On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
+- Selection history is one "consideration" item per paper, episode and tranche: the weekly pool and the history are the same records.
+- Status changes for requests and episodes are conditional writes, so retries and double taps cannot move a status backwards.
+- The app reaches DynamoDB only through the API.
+
+**Reasoning:** designed from 19 listed access patterns, each served by one GetItem or Query. Single-table design lets the app's episode and request screens load in one call, and it is the DynamoDB skill most worth learning for client work (P2).
+
+**Alternative considered:** five small tables. Equally workable at this scale and easier to browse in the console; rejected mainly for learning value and the one-call screens.
+
+**Trade-off accepted:** the table is harder to read by eye; ad-hoc analysis would need an export to S3 and Athena.
+
+---
+
+## D22. Remaining prompts and two new stage contracts
+
+**Status:** Drafted (2026-12-05), not yet run. Calibration will change them.
+
+- Prompts drafted for every model stage: coarse filter, rerank, physics theory, physics experiment and brain field modules, synthesizer, script writer (with a rating-to-speech vocabulary), monthly profile proposal.
+- New schemas `relevance_coarse.schema.json` and `rerank.schema.json`, with rules V13 (one result per paper) and V14 (slot count, shortlist membership, one tranche per paper per week, empty-slot reason).
+- Check ID prefixes: `ml`, `theory`, `experiment`, `brain`. The schema pattern allows no underscore before the dot, so the module names `physics_theory` and `physics_experiment` cannot be prefixes.
+- Physics papers get both physics modules; the reader decides which applies after reading.
+- The rerank enforces the brain-over-physics overlap rule (D20) through an `excluded` reason, `belongs_to_other_tranche`.
+
+**Reasoning:** every stage with a model now has a written contract and prompt, so the pipeline can be built and calibrated end to end.
+
+---
+
+## D23. Weekly run timeline and failure handling
+
+**Status:** Decided (2026-12-05)
+
+**Requirement (Ryan):** the weekly episode is ready to listen to by **Monday 08:00 US Eastern**.
+
+**Timeline (America/New_York; EventBridge Scheduler runs in that time zone, so daylight saving is handled):**
+
+| When | What |
+|---|---|
+| Daily, Mon to Fri | Fetch new listings and run the coarse filter; results cached (D3) |
+| Sun 06:00 | Main run: rerank, reader, synthesis, critic, script, TTS. Expected 1 to 2 hours. Starts after arXiv's last announcement of the week (Thursday 20:00) and before the next (Sunday 20:00), so the window is exactly one announcement week. |
+| Sun 12:00 | Retry pass 1: resume any failed or missing stage |
+| Sun 20:00 | Retry pass 2 |
+| Mon 05:00 | Cut-off: publish whatever has passed |
+| Mon 08:00 | Deadline, with three hours of margin |
+
+If everything succeeds on Sunday morning the episode publishes then; the retry passes and cut-off only act on unfinished runs.
+
+**Failure handling: publish what passed (option B), with retries before the cut-off.**
+- Each segment succeeds or fails on its own after selection.
+- **Transient failures** (network, API overload, arXiv or bioRxiv down, TTS crash) are retried within a stage with backoff, then by the retry passes.
+- **Persistent failures** (note quarantined after 3 attempts, critic excludes all content) are not retried with the same paper. A single-paper slot (physics, brain) is refilled once from the rerank's ranked list if the next paper plausibly clears the quality bar; otherwise the slot is empty. In ML, if a context paper fails the synthesis runs on the remaining papers (minimum two); if the anchor fails, selection falls back to pure relevance. Any substitution is disclosed on air.
+- At the cut-off, the episode publishes with the segments that passed. The script includes one plain spoken line for each missing segment ("the brain paper didn't get through review this week"), with the reason in the show notes.
+- If no content segment passed, no episode is published; the listener is told through the product (D24).
+- Retry passes count toward the run's cost ceiling (open question, to be decided next).
+
+**Reasoning:** Monday 08:00 leaves almost a full day of slack after a Sunday morning run, so waiting out transient outages costs nothing, while persistent failures should not hold the episode. Treating a failed segment like an empty slot reuses rules that already exist (D5, D14) and keeps the product honest about gaps.
+
+**Trade-off accepted:** an occasional thinner episode; substitution logic in selection.
+
+---
+
+## D24. Notifications through the product only
+
+**Status:** Decided (2026-12-05). Applies P3.
+
+**Before the app exists:** the feed is the notification channel.
+- A partial episode says on air what is missing, and its show notes carry a short run report (which segment, which stage, why).
+- A week with no content publishes a short notice item in the feed instead of an episode: about 20 seconds of speech plus show notes explaining what failed. Apple Podcasts shows it like any new episode.
+- Deep dives: a finished deep dive appears as its own feed item (D11). A failed one publishes a short notice item. Topic deep dives that need candidate selection are handled by the iOS Shortcut, which polls the request status.
+
+**With the app:**
+- An in-app inbox lists events, and the episode list shows run status (DynamoDB episode status, D21).
+- Push notifications for: weekly episode published (and whether anything is missing), no episode this week, deep-dive candidates ready to pick, deep dive ready, deep dive failed.
+- Push is sent through Expo's push service, which forwards to Apple's push service (APNs). Any iPhone push has to go through Apple's service; from the listener's side it is still the app. AWS-native alternative: SNS mobile push to APNs directly, more setup, more AWS learning. Default: Expo push, revisit at app build.
+- Not notified: quarantine items and retries that recovered. They appear in an in-app run log, not as alerts.
+
+**Exempt (P3):** AWS Budgets and platform alarms email the account owner. They concern the cloud account, not the product.
+
+**Reasoning:** Ryan wants one self-contained product. The feed is already on the phone and already notifies on new items, so it covers the gap until the app exists without adding a channel.
+
+**Trade-off accepted:** before the app, a run that fails so badly it cannot publish even a notice (for example the feed upload itself fails) is silent until Monday morning. A CloudWatch alarm on that case emails the account owner under the P3 exemption.
+
+---
+
+## Open
+

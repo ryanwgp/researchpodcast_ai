@@ -1,0 +1,51 @@
+# DRAFT: drafted by Claude from handover.md. Ryan to edit description and keywords and supply examples.
+tranche: physics
+name: Physics, theory first
+rank: 2
+slots: 2
+
+sources:
+  arxiv_categories: [quant-ph, nucl-th, hep-th, gr-qc, cond-mat]
+  window_days: 7
+
+description: >
+  I'm most interested in theoretical physics: new ideas about the foundations,
+  quantum theory, gravity and spacetime, and how matter behaves at the deepest
+  level. I also want striking experimental results when they test a real
+  theoretical question. I'm not a physicist, so I value papers whose central idea
+  can be explained without the mathematics, and I want an honest view of how
+  established or speculative a result is.
+
+keywords:
+  high:
+    - foundations of quantum mechanics
+    - quantum gravity and the nature of spacetime
+    - quantum information and its link to physics (entanglement, information in black holes)
+    - experimental tests of fundamental theory
+  medium:
+    - emergent phenomena in condensed matter (new phases, topological matter)
+    - cosmology and gravitational-wave results with theoretical implications
+    - nuclear and particle theory with testable predictions
+  low:
+    - quantum computing hardware progress, when it tests physics rather than engineering
+
+negative_signals:
+  - Highly technical extensions of a known calculation with no new idea a non-specialist could grasp
+  - Purely mathematical results with no physical claim
+  - Incremental materials or device results (belongs to engineering tranche, later)
+  - Speculative claims framed as findings without testable predictions
+
+examples:
+  wanted: []      # TODO(Ryan): 3 to 5 real papers
+  not_wanted: []  # TODO(Ryan): 3 to 5 real papers
+
+quality_bar: >
+  Theory: the paper states a clear idea, shows it is internally consistent and
+  recovers known limits, and ideally makes a testable prediction. Experiment:
+  the result reports statistical significance and systematic uncertainties.
+  A slot stays empty in a week with no paper clearing this bar.
+
+selection:
+  mode: pure_relevance   # single-paper explainers, no synthesis (handover section 6)
+  diversity: prefer the 2 papers to come from different subfields when both clear the bar
+  tranche_overlap: a physics-category paper whose central question is the brain, mind or consciousness goes to the brain tranche, never both in one week (D20)

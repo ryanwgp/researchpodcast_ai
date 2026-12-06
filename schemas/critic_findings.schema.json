@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/critic_findings.schema.json",
+  "title": "Critic findings",
+  "description": "Produced by [6] the critic, on a different and stronger model than the synthesizer (D8). Two modes (D5): 'synthesis' audits a synthesis document; 'explainer' audits one paper note used for a single-paper explainer. The approved_content list is the ONLY input the script writer may turn into spoken claims.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "review_id", "episode_id", "mode", "target", "loop", "provenance", "checks_performed", "findings", "verdict", "approved_content", "sources_consulted"],
+  "properties": {
+    "schema_version": { "$ref": "common.schema.json#/$defs/schema_version" },
+    "review_id": { "type": "string" },
+    "episode_id": { "$ref": "common.schema.json#/$defs/episode_id" },
+    "mode": { "type": "string", "enum": ["synthesis", "explainer"] },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["synthesis", "paper_note"] },
+        "id": { "type": "string", "description": "synthesis_id, or paper_id for a paper note." },
+        "revision": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "loop": {
+      "description": "Which critic pass this is. Hard cap of 2 (handover section 3).",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "provenance": { "$ref": "common.schema.json#/$defs/provenance" },
+
+    "checks_performed": {
+      "description": "Every check in the brief for this mode, with its outcome. Forces an explicit record of what was examined, so 'approved' cannot mean 'did not look'.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check", "result"],
+        "properties": {
+          "check": {
+            "type": "string",
+            "enum": [
+              "theme_evidence_support",
+              "support_level_matches_ratings",
+              "contradictions_surfaced",
+              "outliers_listed",
+              "false_trend_check",
+              "scope_no_field_trends",
+              "selection_disclosed",
+              "wording_matches_evidence",
+              "rating_matches_quoted_evidence",
+              "overreach_patterns_missed",
+              "explainer_matches_ratings",
+              "quotes_verified_against_source"
+            ]
+          },
+          "result": { "type": "string", "enum": ["pass", "fail", "not_applicable"] },
+          "note": { "type": "string", "maxLength": 300 }
+        }
+      }
+    },
+
+    "tidy_narrative_warning": {
+      "description": "Set true when the synthesis reads as a neat, all-agreeing story; the handover treats this as a warning sign in itself.",
+      "type": "boolean",
+      "default": false
+    },
+
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["finding_id", "severity", "category", "location", "explanation", "required_change"],
+        "properties": {
+          "finding_id": { "type": "string", "pattern": "^F\\d+$" },
+          "severity": {
+            "description": "blocking: content cannot go to the script as is. major: must be fixed or reworded. minor: wording improvement.",
+            "type": "string",
+            "enum": ["blocking", "major", "minor"]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "unsupported_theme",
+              "false_trend",
+              "field_trend_claim",
+              "missed_contradiction",
+              "missing_outlier",
+              "support_level_too_strong",
+              "overstated_wording",
+              "rating_mismatch",
+              "missed_overreach",
+              "misquoted_or_unverifiable_evidence",
+              "selection_not_disclosed",
+              "too_harsh",
+              "other"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pointer"],
+            "properties": {
+              "pointer": { "type": "string", "description": "JSON Pointer into the target document, e.g. /themes/0/statement or /claims/2/rating." },
+              "excerpt": { "type": "string", "maxLength": 400 }
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["paper_id"],
+              "properties": {
+                "paper_id": { "$ref": "common.schema.json#/$defs/paper_id" },
+                "claim_id": { "$ref": "common.schema.json#/$defs/claim_id" },
+                "source_quote": { "$ref": "common.schema.json#/$defs/quote" },
+                "checked_in_source_text": { "type": "boolean", "description": "True if the critic re-read the paper rather than relying on the note." }
+              }
+            }
+          },
+          "explanation": { "type": "string", "maxLength": 800 },
+          "required_change": { "type": "string", "maxLength": 600 },
+          "suggested_rating": { "$ref": "common.schema.json#/$defs/claim_rating", "description": "Explainer mode, rating_mismatch only." }
+        }
+      }
+    },
+
+    "verdict": {
+      "description": "approve: no blocking or major findings. revise: send back for one revision (only if loop < 2). final_with_exclusions: loop cap reached; unresolved content is excluded via approved_content.",
+      "type": "string",
+      "enum": ["approve", "revise", "final_with_exclusions"]
+    },
+
+    "approved_content": {
+      "description": "Item-level gate for the script writer. Everything not listed as approved or approved_with_wording must not be spoken.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pointer", "status"],
+        "properties": {
+          "pointer": { "type": "string", "description": "JSON Pointer to a theme, agreement, conflict, comparison, outlier, claim or explainer field in the target." },
+          "status": { "type": "string", "enum": ["approved", "approved_with_wording", "excluded"] },
+          "required_wording": { "type": "string", "maxLength": 400, "description": "Required when status is approved_with_wording: the evidence-matched framing the script must use." },
+          "reason": { "type": "string", "maxLength": 300 }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "status": { "const": "approved_with_wording" } } },
+            "then": { "required": ["required_wording"] }
+          }
+        ]
+      }
+    },
+
+    "sources_consulted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["paper_id", "kind"],
+        "properties": {
+          "paper_id": { "$ref": "common.schema.json#/$defs/paper_id" },
+          "kind": { "type": "string", "enum": ["paper_note", "source_text_section", "source_appendix", "code_repository"] },
+          "detail": { "type": "string", "maxLength": 200 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "const": "revise" } } },
+      "then": { "properties": { "loop": { "maximum": 1 } } }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "approve" } } },
+      "then": {
+        "properties": {
+          "findings": {
+            "not": { "contains": { "properties": { "severity": { "enum": ["blocking", "major"] } } } }
+          }
+        }
+      }
+    }
+  ]
+}

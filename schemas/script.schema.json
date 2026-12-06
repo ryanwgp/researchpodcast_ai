@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/script.schema.json",
+  "title": "Episode script",
+  "description": "Produced by [7] the script writer from critic-approved content only. Speech-ready text for TTS (D12), plus show notes, chapters and digest content (D13, D16). Every content block traces back to approved items.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "episode_id",
+    "episode_type",
+    "title",
+    "episode_date",
+    "target_minutes",
+    "provenance",
+    "critic_reviews",
+    "segments",
+    "pronunciations",
+    "show_notes"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "episode_id": {
+      "$ref": "common.schema.json#/$defs/episode_id"
+    },
+    "episode_type": {
+      "type": "string",
+      "enum": [
+        "weekly",
+        "deep_dive_paper",
+        "deep_dive_topic",
+        "rerun"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "episode_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "target_minutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 35
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "critic_reviews": {
+      "description": "review_ids whose approved_content this script draws on.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "segments": {
+      "description": "In order. Each segment becomes a chapter.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "segment_id",
+          "kind",
+          "chapter_title",
+          "papers",
+          "blocks"
+        ],
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "pattern": "^S\\d+$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "intro",
+              "ml_synthesis",
+              "explainer",
+              "topic_synthesis",
+              "what_to_remember",
+              "outro"
+            ]
+          },
+          "tranche": {
+            "$ref": "common.schema.json#/$defs/tranche"
+          },
+          "chapter_title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "papers": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/paper_id"
+            }
+          },
+          "blocks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/block"
+            }
+          },
+          "remember_bullets": {
+            "description": "Exactly 3 per content segment (handover section 3). Also used in the digest.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/$defs/remember_bullet"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "ml_synthesis",
+                    "explainer",
+                    "topic_synthesis"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "remember_bullets",
+                "tranche"
+              ],
+              "properties": {
+                "papers": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "pronunciations": {
+      "description": "Lexicon entries for terms the TTS may mispronounce.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "term",
+          "spoken_as"
+        ],
+        "properties": {
+          "term": {
+            "type": "string"
+          },
+          "spoken_as": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "show_notes": {
+      "description": "Written companion. Rating links are added by code, not by the model (D15).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "papers"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "papers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "paper_id",
+              "title",
+              "url",
+              "segment_id",
+              "selection_rationale"
+            ],
+            "properties": {
+              "paper_id": {
+                "$ref": "common.schema.json#/$defs/paper_id"
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "segment_id": {
+                "type": "string",
+                "pattern": "^S\\d+$"
+              },
+              "selection_rationale": {
+                "type": "string",
+                "maxLength": 600
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "spoken_text": {
+      "description": "Speech-ready text: no LaTeX, markup or code. Ordinary symbols such as % or # are allowed here and are expanded to words by code before TTS (D19).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "pattern": "^[^$\\\\<>{}^`*~|]*$"
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block_id",
+        "block_type",
+        "text",
+        "sources"
+      ],
+      "properties": {
+        "block_id": {
+          "type": "string",
+          "pattern": "^S\\d+B\\d+$"
+        },
+        "block_type": {
+          "description": "content blocks carry claims and must cite approved items; framing blocks (intro, transitions, disclosure) must not introduce claims.",
+          "type": "string",
+          "enum": [
+            "content",
+            "evidence_framing",
+            "selection_disclosure",
+            "transition",
+            "framing"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/spoken_text"
+        },
+        "sources": {
+          "description": "JSON Pointers into critic-approved items, prefixed by review_id, e.g. 'rev-123#/claims/0'. Code checks each is approved.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^#\\s]+#/.*$"
+          }
+        },
+        "evidence_rating": {
+          "description": "For evidence_framing blocks: the rating whose spoken framing is used. Code checks it matches the cited claim.",
+          "$ref": "common.schema.json#/$defs/claim_rating"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "block_type": {
+                "enum": [
+                  "content",
+                  "evidence_framing"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sources": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "block_type": {
+                "const": "evidence_framing"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "evidence_rating"
+            ]
+          }
+        }
+      ]
+    },
+    "remember_bullet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "sources"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/spoken_text"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[^#\\s]+#/.*$"
+          }
+        }
+      }
+    }
+  }
+}

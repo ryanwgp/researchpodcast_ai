@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/synthesis.schema.json",
+  "title": "Synthesis document",
+  "description": "Produced by [5] the synthesizer from paper notes only (never full text). Plain analytic document. Claims are limited to relationships among the selected papers; no field-level trend claims (D6). 'No shared theme' is a normal outcome. Used for the weekly ML segment and for topic deep dives.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "synthesis_id",
+    "episode_id",
+    "segment",
+    "revision",
+    "provenance",
+    "selection",
+    "shared_theme_status",
+    "themes",
+    "agreements",
+    "conflicts",
+    "comparisons",
+    "outliers",
+    "scope_attestation"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "synthesis_id": {
+      "type": "string"
+    },
+    "episode_id": {
+      "$ref": "common.schema.json#/$defs/episode_id"
+    },
+    "segment": {
+      "type": "string",
+      "enum": [
+        "ml_weekly",
+        "topic_deep_dive"
+      ]
+    },
+    "revision": {
+      "description": "0 = first draft; 1 or 2 = after critic loops (hard cap, handover section 3).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "selection": {
+      "description": "How the papers were chosen, so the episode can disclose it on air (D14, D15, D11).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "papers",
+        "on_air_disclosure"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "anchor_plus_context",
+            "pure_relevance",
+            "user_selected_topic"
+          ]
+        },
+        "exploration_pick": {
+          "type": "boolean",
+          "default": false
+        },
+        "papers": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "paper_id",
+              "role"
+            ],
+            "properties": {
+              "paper_id": {
+                "$ref": "common.schema.json#/$defs/paper_id"
+              },
+              "role": {
+                "$ref": "common.schema.json#/$defs/paper_role"
+              }
+            }
+          }
+        },
+        "on_air_disclosure": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "One or two sentences telling the listener why these papers were chosen together."
+        }
+      }
+    },
+    "shared_theme_status": {
+      "type": "string",
+      "enum": [
+        "themes_found",
+        "no_shared_theme"
+      ]
+    },
+    "themes": {
+      "description": "Each theme must be grounded in claims from at least two papers.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "theme_id",
+          "statement",
+          "papers",
+          "supporting_claims",
+          "support_level",
+          "caveats"
+        ],
+        "properties": {
+          "theme_id": {
+            "type": "string",
+            "pattern": "^T[1-3]$"
+          },
+          "statement": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "papers": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "common.schema.json#/$defs/paper_id"
+            }
+          },
+          "supporting_claims": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "common.schema.json#/$defs/claim_ref"
+            }
+          },
+          "support_level": {
+            "description": "Must not be stronger than the weakest rating among supporting claims allows (checked by critic and in code).",
+            "type": "string",
+            "enum": [
+              "well_supported",
+              "mixed",
+              "weakly_supported"
+            ]
+          },
+          "caveats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statement",
+          "claim_refs"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "claim_refs": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "common.schema.json#/$defs/claim_ref"
+            }
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statement",
+          "positions",
+          "resolvable_from_evidence",
+          "note"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "positions": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "paper_id",
+                "position",
+                "claim_refs"
+              ],
+              "properties": {
+                "paper_id": {
+                  "$ref": "common.schema.json#/$defs/paper_id"
+                },
+                "position": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "claim_refs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/claim_ref"
+                  }
+                }
+              }
+            }
+          },
+          "resolvable_from_evidence": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unclear"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "comparisons": {
+      "description": "Main output in anchor_plus_context mode: how the papers approach the same problem differently.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dimension",
+          "entries"
+        ],
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "e.g. 'how memory is represented', 'evaluation setup'."
+          },
+          "entries": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "paper_id",
+                "summary"
+              ],
+              "properties": {
+                "paper_id": {
+                  "$ref": "common.schema.json#/$defs/paper_id"
+                },
+                "summary": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "claim_refs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "common.schema.json#/$defs/claim_ref"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outliers": {
+      "description": "Every selected paper that fits no theme must be listed here.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "paper_id",
+          "why_it_does_not_fit"
+        ],
+        "properties": {
+          "paper_id": {
+            "$ref": "common.schema.json#/$defs/paper_id"
+          },
+          "why_it_does_not_fit": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "scope_attestation": {
+      "description": "Explicit commitment checked by the critic (D6).",
+      "const": "claims_limited_to_selected_papers_no_field_trends"
+    },
+    "revision_responses": {
+      "description": "Required when revision > 0: how each critic finding was handled.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "action",
+          "explanation"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "removed_content",
+              "disputed"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "focus_response": {
+      "$ref": "common.schema.json#/$defs/focus_response"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "shared_theme_status": {
+            "const": "no_shared_theme"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "themes": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "shared_theme_status": {
+            "const": "themes_found"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "themes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "revision": {
+            "minimum": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "revision_responses"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/quarantine_record.schema.json",
+  "title": "Quarantine record",
+  "description": "Written by code whenever a model output fails parsing, schema validation or a validation rule, on every attempt including ones later repaired. Stored in S3 under quarantine/ with a DynamoDB index entry. Used to improve prompts (D18). Never read by a pipeline stage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "stage",
+    "run_id",
+    "attempt",
+    "model",
+    "prompt_version",
+    "target_schema",
+    "outcome",
+    "raw_output",
+    "errors",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "relevance_filter",
+        "reader",
+        "synthesizer",
+        "critic",
+        "script_writer"
+      ]
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "episode_id": {
+      "$ref": "common.schema.json#/$defs/episode_id"
+    },
+    "paper_id": {
+      "$ref": "common.schema.json#/$defs/paper_id"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "model": {
+      "type": "string"
+    },
+    "prompt_version": {
+      "type": "string"
+    },
+    "target_schema": {
+      "type": "string",
+      "description": "e.g. paper_note.schema.json@0.1.0"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "repaired_on_retry",
+        "failed_after_retries"
+      ],
+      "description": "Set when the stage finishes; repaired outputs are kept too because they show where prompts are weak."
+    },
+    "raw_output": {
+      "type": "string",
+      "description": "The model's output exactly as returned."
+    },
+    "errors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "message"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "parse",
+              "schema",
+              "rule"
+            ]
+          },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^V\\d+$",
+            "description": "For kind 'rule': the validation rule that failed."
+          },
+          "pointer": {
+            "type": "string",
+            "description": "JSON Pointer to the failing location, if known."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchpodcast.local/schemas/paper_metadata.schema.json",
+  "title": "Paper metadata",
+  "description": "Produced by code: [1] fetch, [3a] code signals, and the selection result from [2] the relevance filter. No LLM writes this document directly; the filter's labels are copied in by code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "paper_id",
+    "source",
+    "source_id",
+    "version",
+    "title",
+    "abstract",
+    "authors",
+    "categories",
+    "primary_category",
+    "published",
+    "links",
+    "tranche",
+    "fetched_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "paper_id": {
+      "$ref": "common.schema.json#/$defs/paper_id"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/source"
+    },
+    "source_id": {
+      "type": "string",
+      "description": "ID as the source gives it, without version (arXiv ID or DOI)."
+    },
+    "version": {
+      "type": "string",
+      "description": "e.g. 'v2' for arXiv, version number for bioRxiv."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "abstract": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "affiliations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "primary_category": {
+      "type": "string"
+    },
+    "published": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "doi": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "journal_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "links": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "abstract_page"
+      ],
+      "properties": {
+        "abstract_page": {
+          "type": "string",
+          "format": "uri"
+        },
+        "html": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "description": "arXiv HTML version if available (preferred text source, D7)."
+        },
+        "pdf": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        }
+      }
+    },
+    "tranche": {
+      "$ref": "common.schema.json#/$defs/tranche"
+    },
+    "intake": {
+      "description": "How the paper entered the system.",
+      "type": "string",
+      "enum": [
+        "weekly_fetch",
+        "deep_dive_specific",
+        "deep_dive_topic_search"
+      ],
+      "default": "weekly_fetch"
+    },
+    "code_signals": {
+      "description": "[3a] Facts computed in code. Never judged by an LLM (handover section 2: peer review is a bonus signal checked in code).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "peer_reviewed_venue": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "published",
+                "not_published",
+                "unknown"
+              ]
+            },
+            "venue": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "evidence": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "e.g. 'journal_ref present', 'DOI resolves to journal'."
+            }
+          }
+        },
+        "code_links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url",
+              "reachable"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "host": {
+                "type": "string"
+              },
+              "reachable": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "null if not yet checked."
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "citation_count": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Near zero for week-old papers; do not lean on it (handover section 3).",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "provider",
+            "retrieved_at"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "openalex",
+                "semantic_scholar"
+              ]
+            },
+            "retrieved_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "selection": {
+      "description": "Result of [2] relevance filter for the most recent episode that considered this paper. Full selection history is kept in DynamoDB, not here (D19).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episode_id",
+        "coarse_label",
+        "coarse_reason"
+      ],
+      "properties": {
+        "episode_id": {
+          "$ref": "common.schema.json#/$defs/episode_id"
+        },
+        "keyword_guard_passed": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Only set for categories with a keyword guard (D17)."
+        },
+        "coarse_label": {
+          "type": "string",
+          "enum": [
+            "strong",
+            "possible",
+            "no"
+          ]
+        },
+        "coarse_reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "rerank": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "selected",
+            "rationale"
+          ],
+          "properties": {
+            "selected": {
+              "type": "boolean"
+            },
+            "role": {
+              "$ref": "common.schema.json#/$defs/paper_role"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 600,
+              "description": "Goes into show notes when selected."
+            }
+          }
+        }
+      }
+    },
+    "fetched_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

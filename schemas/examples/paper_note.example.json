@@ -1,0 +1,51 @@
+{
+  "schema_version": "0.1.0",
+  "paper_id": "arxiv:0000.00000",
+  "paper_version": "v1",
+  "tranche": "ml",
+  "field_module": "ml",
+  "provenance": {"stage": "reader", "model": "configured-model-id", "prompt_version": "reader-0.1.0", "run_id": "run-example", "created_at": "2026-12-06T02:00:00Z"},
+  "text_source": {"kind": "arxiv_html", "url": "https://arxiv.org/html/0000.00000v1", "appendix_read": true, "tools_used": ["read_appendix", "check_code_repository"]},
+  "paper_type": "method",
+  "summary": {
+    "problem": "ILLUSTRATIVE EXAMPLE ONLY. Not a real paper.",
+    "approach": "A new recurrent architecture for long sequences.",
+    "main_result": "Matches a transformer baseline on two long-context tasks at lower memory.",
+    "plain_summary": "Fictional example used to test the schema.",
+    "key_terms": [{"term": "SSM", "plain_definition": "State space model: a sequence model that carries a compact running state.", "spoken_as": "S S M"}]
+  },
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "The architecture matches transformer accuracy on long-context tasks.",
+      "claim_quote": {"text": "our model matches transformer accuracy", "location": {"source_kind": "abstract"}},
+      "claim_type": "comparative",
+      "stated_in": ["abstract", "results"],
+      "evidence": [{"text": "Table 2 shows 81.2 vs 81.5", "location": {"source_kind": "main_text", "figure_or_table": "Table 2"}}],
+      "evidence_summary": "Two tasks, single seed, one baseline size.",
+      "overreach_flags": [],
+      "field_checks": [{"check_id": "ml.multiple_seeds", "status": "not_met", "note": "Single seed reported."}],
+      "rating": "partially_supported",
+      "rating_rationale": "Comparison holds on the two tasks shown but rests on one seed and one baseline.",
+      "confidence": "medium"
+    },
+    {
+      "claim_id": "C2",
+      "statement": "The approach is the first to achieve this.",
+      "claim_quote": {"text": "the first architecture to", "location": {"source_kind": "main_text", "section": "Introduction"}},
+      "claim_type": "novelty",
+      "stated_in": ["introduction"],
+      "evidence": [],
+      "evidence_summary": "No comparison to prior recurrent work.",
+      "overreach_flags": [{"check": "unsupported_first_or_novel_claim", "explanation": "Related work omits closely related prior models."}],
+      "field_checks": [],
+      "rating": "cannot_assess",
+      "rating_rationale": "Novelty cannot be judged from the paper alone.",
+      "confidence": "low"
+    }
+  ],
+  "limitations": {"stated_by_authors": [], "not_stated": [{"limitation": "Single seed", "why_it_matters": "Differences this small may be noise."}]},
+  "framing_check": {"status": "stronger_than_results", "explanation": "Abstract says 'matches' without the single-seed caveat."},
+  "explainer": {"what_they_did": "Built and tested a recurrent model.", "main_result": "Similar accuracy, lower memory.", "how_well_supported": "Partly supported: small evaluation, one seed.", "suspicious_or_missing": ["No multiple seeds"]},
+  "reader_uncertainties": ["Could not confirm the code repository contains training scripts."]
+}

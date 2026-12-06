@@ -1,0 +1,8 @@
+# Local development only. Mounts the working tree so tests see edits without a rebuild.
+services:
+  test:
+    build: .
+    image: researchpodcast:dev
+    volumes:
+      - .:/app
+    command: ["pytest"]
