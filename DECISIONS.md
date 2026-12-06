@@ -630,7 +630,7 @@ During the calibration period each episode says on air that ratings are still be
 - **When a run reaches the ceiling:** no new model calls start; the run publishes the segments that already passed, and the show notes say the cost cap was reached (D23, D24).
 - **Deep dives:** $3 each, separate from the weekly run.
 - **Monthly AWS budget: $60**, with an AWS Budgets email at 80% to the account owner (P3 exemption).
-- **Development spend** (calibration, the D29 improvement loop) has its own cap per session, set when that work starts, so tuning never draws on the weekly run's budget.
+- **Development spend** (calibration, the D29 improvement loop) has its own caps, so tuning never draws on the weekly run's budget (Ryan, 2026-12-06): **$30 per session** (about 3 improvement rounds at roughly $10 each) and **$300 for the whole calibration phase**. Estimate behind it, ±50% from list prices: 12 to 17 sessions over the first 4 to 8 weeks (reader 6 to 9, critic 2 to 3, script 1 to 2, D25 gate runs about 3), about $225 to $325 in total. Actual cost per round is measured in the first session, and the caps are revisited if the estimate is far off.
 - Every stage run records `cost_usd` (D21), so the ceiling is checked in code before each model call.
 
 **Watch:** the wider physics sources (D27) add papers to the coarse pass. Batch pricing keeps this to cents, to be confirmed in the first runs. Model prices are re-checked before build (D8).
