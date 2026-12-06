@@ -21,4 +21,13 @@ Without Docker: `uv run --group dev pytest` (code lives in `src/researchpodcast/
 |---|---|
 | `sources/arxiv.py` | [1] Fetch: new arXiv papers for a tranche, mapped to `paper_metadata` |
 | `selection/keyword_guard.py` | Keyword guard in front of the coarse filter (D17, D20, D27) |
+| `selection/coarse.py` | [2a] Coarse filter (Haiku): alignment band 0-4 per paper, V13 fallback, shortlist |
+| `selection/scoring.py`, `config/selection.yaml` | Shortlist ranking: alignment x linear recency weight (D31) |
+| `selection/rerank.py` | [2b] Rerank and slot selection (Sonnet), exploration weeks |
+| `selection/pipeline.py` | One tranche end to end: guard, coarse, shortlist, rerank, selection recorded on each paper |
+| `stages/structured.py` | Shared model-call loop: parse, schema, rules, retry with errors, quarantine (D18) |
+| `validation/rules.py` | Named rules (V8, V13, V14 so far) |
+| `models.py`, `config/models.yaml` | Model per stage and prices (D8), cost tracking against the run ceiling (D30) |
 | `profiles.py`, `schemas.py` | Load tranche profiles; validate documents against `/schemas` |
+
+Model calls go through a small `ModelClient` interface. Tests use a scripted fake, so they make no network calls and cost nothing. The real Anthropic client is not wired in yet.

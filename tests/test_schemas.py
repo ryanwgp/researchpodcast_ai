@@ -226,8 +226,11 @@ def test_prompt_check_ids_match_schema():
 def test_relevance_outputs_validate():
     prov = {"stage": "relevance_filter", "model": "m", "prompt_version": "p", "run_id": "r", "created_at": "2026-12-06T01:00:00Z"}
     coarse = {"schema_version": "0.1.0", "tranche": "brain", "batch_id": "b1", "provenance": prov,
-              "results": [{"paper_id": "arxiv:2512.00001", "label": "strong", "reason": "high: predictive coding, human MEG"}]}
+              "results": [{"paper_id": "arxiv:2512.00001", "alignment": 4, "label": "strong", "reason": "high: predictive coding, human MEG"}]}
     assert errors("relevance_coarse.schema.json", coarse) == []
+    mismatched = copy.deepcopy(coarse)
+    mismatched["results"][0]["label"] = "no"  # label must follow the alignment band (D31)
+    assert errors("relevance_coarse.schema.json", mismatched)
     coarse["results"][0]["label"] = "maybe"
     assert errors("relevance_coarse.schema.json", coarse)
     rerank = {"schema_version": "0.1.0", "episode_id": "weekly-2026-12-06", "tranche": "physics",

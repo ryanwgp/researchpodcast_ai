@@ -20,7 +20,6 @@ from functools import lru_cache
 
 from ..profiles import KeywordGuard
 
-
 # arXiv archives that are split into subject classes. Listing one of these in a profile means the
 # whole archive ('cond-mat' covers 'cond-mat.str-el'). Archives such as quant-ph or hep-th have no
 # subject classes and are matched exactly.
