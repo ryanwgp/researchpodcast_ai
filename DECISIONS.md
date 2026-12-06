@@ -633,5 +633,88 @@ During the calibration period each episode says on air that ratings are still be
 
 ---
 
+## D31. Three-month backlog pool, ranked by alignment × recency
+
+**Status:** Decided (2026-12-06). Change request from Ryan; design by Claude, approved by Ryan with a recency floor of 0.75 and full competition. Alignment scoring and score-ordered shortlist land in PR 7; the harvest command and pool storage follow in a later PR.
+
+**Requirement (Ryan):** selection is not limited to the week's new papers. A one-off harvest of the last 3 months is stored with a topical alignment value, its URL and key attributes, and is available to selection. Alignment is the main signal, and newer papers weigh more, linearly. Ryan chose a blended score over a strict order, a floor of 0.75, and a 3-month window (first proposed as 6 months; narrowed by Ryan the same day).
+
+### 1. Harvest (one-off job, code only)
+
+- **Source:** the arXiv API adapter from PR 6, queried one month at a time by category and submission date. One query returns at most 30,000 results, so the harvest goes month by month. Pages hold 2,000 results, one request every 3 seconds. Fallback: arXiv OAI-PMH, its bulk metadata interface, if paging proves unreliable at this volume.
+- **Scope:** first versions submitted in the 3 months (91 days) before the first weekly run. One-off: the harvest is not repeated; afterwards the pool is fed only by the weekly fetch. ML tranche first (build step 1); physics and brain follow when those tranches are built.
+- **Volume:** estimated 25,000 to 40,000 ML papers. This is unverified: arXiv can't be reached from the build sandbox, so the first harvest will measure it. About 20 requests, a few minutes.
+- **Where it runs:** the same container image as a `backfill` command, on Fargate once AWS is ready (P1). It can't run in the cloud build sandbox, which has no route to arXiv.
+- **Keyword guard:** same rule as the weekly fetch. Papers it stops are stored with alignment 0 and the guard as the reason, so the pool is complete and auditable.
+
+### 2. Alignment value
+
+- The coarse pass returns an **alignment band from 0 to 4** with a one-line reason, instead of a label:
+
+| Band | Meaning |
+|---|---|
+| 4 | Central question is a `high` profile interest or a watched topic |
+| 3 | Central question is a `medium` interest |
+| 2 | A `low` interest, or a high interest addressed in passing |
+| 1 | Adjacent: the profile description suggests the listener might want it |
+| 0 | No real connection, or clearly a negative signal |
+
+- Code derives the existing label from the band (3 to 4 strong, 1 to 2 possible, 0 no), so the rest of the pipeline and the schema's label field keep working.
+- **Why bands, not 0 to 100:** a small model's fine-grained scores are noisy from run to run. Five defined bands stay stable and can be audited from the reasons.
+- The same prompt scores both weekly and backlog papers, so their scores are comparable. Changes: `relevance_coarse.schema.json` gains a required `alignment` field (no outputs are stored yet, so no migration), and the prompt becomes `relevance-coarse-0.3.0`.
+- Every score records the prompt version and the profile version. After a profile change the pool can be re-scored, for about the same cost as the first run.
+
+### 3. Ranking: blended score
+
+`score = alignment × recency_weight`, where `recency_weight = 1.0 − 0.25 × age_days / 91` (floor 0.75 at 3 months). The age is measured on the episode date, and papers older than 91 days leave the pool. Window and floor live in config, not code.
+
+| Paper | Score |
+|---|---|
+| Alignment 4, this week | 4.0 |
+| Alignment 4, 6 weeks old | 3.5 |
+| Alignment 4, 3 months old | 3.0 |
+| Alignment 3, this week | 3.0 |
+| Alignment 3, 3 months old | 2.25 |
+| Alignment 2, this week | 2.0 |
+
+A core-interest paper stays at or above a new medium-interest paper for the whole 3 months; within the same band, newer always wins. The backlog is about 13 times larger than one week, so early episodes will lean towards older papers until the pool drains (section 4).
+
+- **Shortlist:** the top 20 by score with alignment of at least 1. Exploration weeks keep their 5 places for possible papers (D15). This replaces the current order, which is label first and then fetch order.
+- **Rerank input:** gains `alignment`, `age_days`, `score` and `source` (weekly or backlog). Sonnet still makes the final selection, and V14 still applies.
+- **Slot eligibility: full competition** (Ryan, 2026-12-06). Backlog and new papers compete for every slot and role on the blended score. Each paper can be selected at most once (previously covered papers leave the pool).
+- **Disclosure:** when a selected paper is from the backlog, the rationale and the on-air introduction give its submission month, so the listener knows it isn't from this week (P3, D14 disclosure). The show notes take the month from `paper_metadata`, not from the model.
+- **Watch in the first episodes:** with a 3-month pool, early episodes may be mostly older papers. The score already discounts them. If listening shows too few new papers, raise the slope or cap backlog picks per episode by a versioned change.
+
+### 4. Pool lifecycle (stops the same old papers coming back every week)
+
+- **Selected:** leaves the pool (its paper note is kept as normal).
+- **Excluded by the rerank** (negative signal, below the significance bar, duplicate, other tranche): leaves the pool.
+- **Ranked but not selected:** stays. It can compete again with a decaying weight, for at most 4 shortlist appearances.
+- **Past 91 days:** leaves the pool (DynamoDB TTL).
+- New weekly papers join the same pool, so one ranking covers both.
+
+### 5. Storage
+
+- **DynamoDB, one pool item per paper and tranche:** `PK = PAPER#<id>`, `SK = POOL#<tranche>`. Attributes: title, abstract-page URL, PDF URL, primary category and categories, submitted date, version, DOI, journal ref, alignment, label, reason, prompt version, profile version, scored-at, status, shortlist appearances, TTL.
+- **Query path:** a GSI with `GSI1PK = POOL#<tranche>#available` and `GSI1SK = A<alignment>#<submitted>` reads candidates with alignment of at least 1. Code computes the blended score, because the score changes every week as papers age and so can't be stored as a sort key. The DBA analogy: index on (alignment, date), and compute the score in the query layer.
+- **Full metadata** (abstract and authors) stays in S3 as `paper_metadata` JSON (D10, D16). The pool holds index fields only.
+- Adds one item type and one GSI to the proposed DynamoDB design (D21, still Proposed).
+
+### 6. Cost
+
+- **Harvest:** $0 (public API).
+- **One-off ML scoring:** about $1 to $2 on Haiku through the Message Batches API (about $0.03 per 1,000 papers, estimate). Counted against the development cap, not the weekly run (D30).
+- **Weekly:** no new model calls; weekly papers were already being scored. The rerank input grows by a few fields per paper, which is negligible.
+- **Re-scoring** after a profile change: the same as the one-off scoring.
+
+### 7. Changes to code already written
+
+- PR 7: the coarse prompt and schema gain alignment, the shortlist orders by score, and the rerank receives alignment, age and source.
+- New: a `backfill` command, pool storage behind an interface (in-memory for tests, DynamoDB later), and the pool lifecycle rules.
+
+**Trade-offs accepted:** a one-off scoring cost and a larger candidate pool, in exchange for episodes not being limited to one week of output. Older papers compete on alignment, discounted by age, rather than being excluded.
+
+---
+
 ## Open
 
