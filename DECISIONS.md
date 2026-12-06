@@ -578,7 +578,8 @@ During the calibration period each episode says on air that ratings are still be
 **Status:** Decided (2026-12-06, Ryan, P4). Reader input for the MVP: **abstract, introduction and conclusion** (chosen over abstract only and over full text with a short summary note out).
 
 - For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on the abstract, introduction and conclusion (roughly a quarter of the paper) instead of a deep full-text extraction. The source adapter takes these sections from arXiv's HTML version (D7). Where a paper has no HTML version, or its sections can't be identified, the whole PDF is sent to Claude as native PDF input and the reader is told to use the abstract, introduction and conclusion (Ryan, 2026-12-06; about $0.10 per paper). The note records which source was used.
-- V1 (every quote occurs in the source) checks against whatever text the reader was given.
+- **Targeted section fetch (Ryan, 2026-12-06):** when a claim or checklist item depends on detail the three sections lack (methods, experiments, results, appendix), the reader may fetch up to 2 more sections per paper with its `read_section` tool (D7). This adds about $0.02 to $0.05 per paper where used, and stays inside the D33 tool-turn cap. `text_source.tools_used` records each fetch, so the fetch rate is tracked alongside the `cannot_assess` rate.
+- V1 (every quote occurs in the source) checks against whatever text the reader was given. That includes fetched sections.
 - Checklist items the summary cannot answer are rated `cannot_assess`, never guessed. Their rate is tracked: a high `cannot_assess` rate in calibration is the evidence for moving to full text.
 - Step 2 of the build order stays the same: reader, the 14 validation rules and quarantine, with most unit tests on the rules because they are deterministic.
 
