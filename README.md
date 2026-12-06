@@ -32,4 +32,4 @@ Without Docker: `uv run --group dev pytest` (code lives in `src/researchpodcast/
 | `models.py`, `config/models.yaml` | Model per stage and prices (D8), cost tracking against the run ceiling (D30) |
 | `profiles.py`, `schemas.py` | Load tranche profiles; validate documents against `/schemas` |
 
-Model calls go through a small `ModelClient` interface. Tests use a scripted fake, so they make no network calls and cost nothing. The real Anthropic client is not wired in yet.
+Model calls go through a small `ModelClient` interface. Tests use a scripted fake (and a fake SDK object for `anthropic_client.py`), so they make no network calls and cost nothing. `anthropic_client.AnthropicClient` is the real client: Messages API for single calls, Message Batches (half price) for the coarse pass's first attempts, prompt caching on the system prompt, effort per stage from `config/models.yaml`. It reads `ANTHROPIC_API_KEY` from the environment.

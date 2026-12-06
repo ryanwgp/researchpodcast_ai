@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..models import CostTracker, ModelClient, ModelConfig
+from ..models import CostTracker, ModelClient, ModelConfig, ModelResponse
 from ..quarantine import QuarantineSink, now_iso
 from ..schemas import SCHEMA_VERSION, schema_errors
 from ..validation.rules import RuleError, v8_strip_provenance
@@ -63,16 +63,24 @@ def run_structured(*, client: ModelClient, config: ModelConfig, stage_key: str, 
                    schema_name: str, code_fields: dict, provenance_stage: str, prompt_version: str,
                    rules: Callable[[dict], list[RuleError]], quarantine: QuarantineSink, cost: CostTracker,
                    run_id: str, episode_id: str | None = None, max_attempts: int = MAX_ATTEMPTS,
-                   transform: Callable[[dict], None] | None = None) -> StructuredResult:
+                   transform: Callable[[dict], None] | None = None,
+                   first_response: ModelResponse | None = None) -> StructuredResult:
+    """first_response: attempt 1's output when it was already obtained through the Batches API."""
     stage = config.stage(stage_key)
     messages: list[dict] = [{"role": "user", "content": user}]
     pending: list[dict] = []
     result = StructuredResult(doc=None, attempts=0)
 
     for attempt in range(1, max_attempts + 1):
-        cost.check()
-        resp = client.complete(model=stage.model, system=system, messages=messages, max_tokens=stage.max_tokens)
-        spent = config.cost_usd(stage, resp)
+        batched = attempt == 1 and first_response is not None
+        if batched:
+            resp = first_response  # already counted against the ceiling by the caller
+            spent = 0.0
+        else:
+            cost.check()
+            resp = client.complete(model=stage.model, system=system, messages=messages,
+                                   max_tokens=stage.max_tokens, effort=stage.effort)
+            spent = config.cost_usd(stage, resp)
         cost.add(spent)
         result.cost_usd += spent
         result.attempts = attempt

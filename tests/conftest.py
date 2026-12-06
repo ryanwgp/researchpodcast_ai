@@ -23,7 +23,7 @@ class FakeModel:
     input_tokens: int = 10_000
     output_tokens: int = 1_000
 
-    def complete(self, *, model, system, messages, max_tokens):
+    def complete(self, *, model, system, messages, max_tokens, effort=None):
         call = {"model": model, "system": system, "messages": [dict(m) for m in messages], "max_tokens": max_tokens}
         self.calls.append(call)
         item = self.script.pop(0) if len(self.script) > 1 else self.script[0]

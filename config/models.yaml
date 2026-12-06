@@ -6,12 +6,16 @@ stages:
     model: claude-haiku-5-5
     batch_api: true        # D8: nothing waits on the coarse pass
     max_tokens: 8000
+    effort: low            # classification; Haiku 5.5 thinks adaptively, low keeps output tokens down
   relevance_rerank:
     model: claude-sonnet-5-5
     batch_api: false
     max_tokens: 16000
+    effort: medium
 
 prices_per_mtok:
   claude-haiku-5-5:  {input: 0.10, output: 0.50}   # prompts up to 100K tokens
   claude-sonnet-5-5: {input: 2.00, output: 10.00}
 batch_discount: 0.5
+cache_write_multiplier: 1.25   # prompt-cache writes, x input price (5-minute cache)
+cache_read_multiplier: 0.1     # prompt-cache reads, x input price
