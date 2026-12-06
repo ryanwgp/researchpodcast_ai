@@ -10,6 +10,7 @@ from researchpodcast.selection.rerank import is_exploration_week, record_selecti
 
 def _shortlist(n, label="strong"):
     return [{"paper_id": f"arxiv:2612.{i:05d}", "title": f"T{i}", "abstract": f"A{i}", "categories": ["cs.LG"],
+             "published": "2026-12-01T00:00:00Z", "source": "weekly", "age_days": 5, "alignment": 4, "score": 3.9863,
              "coarse_label": label, "coarse_reason": "r"} for i in range(n)]
 
 
@@ -42,6 +43,7 @@ def test_valid_selection(ml_profile, model_config, quarantine):
     assert "Slot count: 3" in system and "Exploration week: no" in system
     sent = json.loads(model.calls[0]["messages"][0]["content"])["shortlist"]
     assert sent[0]["coarse_label"] == "strong" and sent[0]["previously_covered"] is False
+    assert (sent[0]["alignment"], sent[0]["score"], sent[0]["source"], sent[0]["submitted"]) == (4, 3.9863, "weekly", "2026-12-01")
 
 
 def test_too_many_selected_is_retried(ml_profile, model_config, quarantine):
@@ -85,11 +87,11 @@ def test_exploration_week_is_deterministic():
 def test_record_selection_validates():
     paper = {"schema_version": "0.1.0", "paper_id": IDS[0]}
     doc = json.loads(GOOD)
-    out = record_selection(paper, episode_id="weekly-2026-12-06", coarse={"label": "strong", "reason": "r"},
+    out = record_selection(paper, episode_id="weekly-2026-12-06", coarse={"alignment": 4, "label": "strong", "reason": "r"},
                            guard_passed=None, rerank_doc=doc)
     assert out["selection"]["rerank"] == {"selected": True, "role": "anchor", "rationale": "Why it was chosen."}
     out = record_selection({"paper_id": IDS[4]}, episode_id="weekly-2026-12-06",
-                           coarse={"label": "strong", "reason": "r"}, guard_passed=None, rerank_doc=doc)
+                           coarse={"alignment": 3, "label": "strong", "reason": "r"}, guard_passed=None, rerank_doc=doc)
     assert out["selection"]["rerank"]["selected"] is False
 
 
@@ -119,6 +121,8 @@ def test_select_for_tranche_end_to_end(fetched_papers, ml_profile, model_config,
         assert schema_errors("paper_metadata.schema.json", p) == [], p["paper_id"]
     by_id = {p["paper_id"]: p["selection"] for p in res.papers}
     assert by_id["arxiv:2612.99002"]["coarse_reason"] == GUARD_REASON
+    assert by_id["arxiv:2612.99002"]["coarse_alignment"] == 0
+    assert by_id["arxiv:2612.99001"]["coarse_alignment"] == 4
     assert by_id["arxiv:2612.99002"]["keyword_guard_passed"] is False
     assert by_id["arxiv:2612.99003"]["keyword_guard_passed"] is True
     assert by_id["arxiv:2612.99001"]["keyword_guard_passed"] is None

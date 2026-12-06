@@ -136,7 +136,8 @@
       "enum": [
         "weekly_fetch",
         "deep_dive_specific",
-        "deep_dive_topic_search"
+        "deep_dive_topic_search",
+        "backlog_harvest"
       ],
       "default": "weekly_fetch"
     },
@@ -265,6 +266,12 @@
             "possible",
             "no"
           ]
+        },
+        "coarse_alignment": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Alignment band from the coarse pass (D31)."
         },
         "coarse_reason": {
           "type": "string",

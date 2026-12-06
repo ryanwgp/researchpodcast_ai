@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass, field
+from datetime import date
 
 from ..models import CostTracker, ModelClient, ModelConfig
 from ..profiles import Profile
@@ -16,17 +17,32 @@ from ..schemas import SCHEMA_VERSION, schema_errors
 from ..stages.structured import load_prompt, run_structured
 from ..validation.rules import v13_coarse_coverage
 from .prompting import profile_for_prompt, watched_topics_block
+from .scoring import RecencyConfig, age_days, rank_key, score
 
 log = logging.getLogger(__name__)
 
 PROMPT = "relevance/coarse.md"
 DEFAULT_BATCH_SIZE = 50
-V13_DEFAULT_REASON = "No label returned by the coarse filter; defaulted to possible (rule V13)."
+V13_DEFAULT_REASON = "No result returned by the coarse filter; defaulted to alignment 1, possible (rule V13)."
+V13_DEFAULT_ALIGNMENT = 1
+
+
+def label_for(alignment: int) -> str:
+    """D31: bands 3-4 are strong, 1-2 possible, 0 no."""
+    return "strong" if alignment >= 3 else "possible" if alignment >= 1 else "no"
+
+
+def _derive_labels(doc: dict) -> None:
+    """Fill each result's label from its alignment band. Invalid bands are left for the schema to reject."""
+    for r in doc.get("results") or []:
+        a = r.get("alignment") if isinstance(r, dict) else None
+        if isinstance(a, int) and not isinstance(a, bool) and 0 <= a <= 4:
+            r["label"] = label_for(a)
 
 
 @dataclass
 class CoarseOutcome:
-    labels: dict[str, dict] = field(default_factory=dict)   # paper_id -> {"label", "reason"}
+    labels: dict[str, dict] = field(default_factory=dict)   # paper_id -> {"alignment", "label", "reason"}
     documents: list[dict] = field(default_factory=list)     # one relevance_coarse document per batch
     defaulted: list[str] = field(default_factory=list)      # papers labelled possible by V13 fallback
     failed_batches: list[str] = field(default_factory=list) # batches with no usable output
@@ -53,7 +69,8 @@ def _repair_v13(doc: dict, input_ids: list[str]) -> tuple[dict, list[str]]:
             first[r["paper_id"]] = r
     missing = [pid for pid in input_ids if pid not in first]
     repaired = dict(doc)
-    repaired["results"] = [first.get(pid) or {"paper_id": pid, "label": "possible", "reason": V13_DEFAULT_REASON}
+    repaired["results"] = [first.get(pid) or {"paper_id": pid, "alignment": V13_DEFAULT_ALIGNMENT,
+                                              "label": label_for(V13_DEFAULT_ALIGNMENT), "reason": V13_DEFAULT_REASON}
                            for pid in input_ids]
     return repaired, missing
 
@@ -75,6 +92,7 @@ def run_coarse(papers: list[dict], profile: Profile, *, client: ModelClient, con
             code_fields={"schema_version": SCHEMA_VERSION, "tranche": profile.tranche, "batch_id": batch_id},
             provenance_stage="relevance_filter", prompt_version=version,
             rules=lambda d, ids=ids: v13_coarse_coverage(d, ids), quarantine=quarantine, cost=cost, run_id=run_id,
+            transform=_derive_labels,
         )
         out.cost_usd += res.cost_usd
         doc = res.doc
@@ -90,29 +108,39 @@ def run_coarse(papers: list[dict], profile: Profile, *, client: ModelClient, con
             continue
         out.documents.append(doc)
         for r in doc["results"]:
-            out.labels[r["paper_id"]] = {"label": r["label"], "reason": r["reason"]}
+            out.labels[r["paper_id"]] = {"alignment": r["alignment"], "label": r["label"], "reason": r["reason"]}
     return out
 
 
-def build_shortlist(papers: list[dict], labels: dict[str, dict], *, size: int = 20,
-                    exploration_week: bool = False, reserve_possible: int = 5) -> list[dict]:
-    """Papers for the rerank: every 'strong' first, then 'possible', capped at `size`.
+def build_shortlist(papers: list[dict], labels: dict[str, dict], *, on: date, recency: RecencyConfig = RecencyConfig(),
+                    size: int = 20, exploration_week: bool = False, reserve_possible: int = 5) -> list[dict]:
+    """Papers for the rerank, ordered by score = alignment x recency weight (D31), capped at `size`.
 
-    In an exploration week up to `reserve_possible` places are kept for 'possible' papers, because
-    the exploration pick must come from them (D15). Within a label, papers keep fetch order: the
-    coarse pass gives labels, not a ranking. Each entry is the paper_metadata plus coarse_label and
-    coarse_reason.
+    Papers with alignment 0 or older than the recency window are left out. In an exploration week
+    up to `reserve_possible` places are kept for the best-scoring 'possible' papers, because the
+    exploration pick must come from them (D15). Each entry is the paper_metadata plus coarse_label,
+    coarse_reason, alignment, age_days, score and source (weekly or backlog).
     """
-    def with_label(p):
-        return {**p, "coarse_label": labels[p["paper_id"]]["label"], "coarse_reason": labels[p["paper_id"]]["reason"]}
-
-    strong = [with_label(p) for p in papers if labels.get(p["paper_id"], {}).get("label") == "strong"]
-    possible = [with_label(p) for p in papers if labels.get(p["paper_id"], {}).get("label") == "possible"]
-    keep_possible = min(len(possible), reserve_possible) if exploration_week else 0
-    strong_room = max(size - keep_possible, 0)
-    chosen = strong[:strong_room]
-    chosen += possible[:size - len(chosen)]
-    if len(strong) > strong_room:
-        log.warning("shortlist cap: %d strong papers, %d kept; the coarse filter may be matching on words",
-                    len(strong), strong_room)
+    entries = []
+    for p in papers:
+        lab = labels.get(p["paper_id"])
+        if not lab or lab["alignment"] == 0:
+            continue
+        age = age_days(p["published"], on)
+        s = score(lab["alignment"], age, recency)
+        if s is None:
+            continue
+        entries.append({**p, "coarse_label": lab["label"], "coarse_reason": lab["reason"], "alignment": lab["alignment"],
+                        "age_days": age, "score": s,
+                        "source": "backlog" if p.get("intake") == "backlog_harvest" else "weekly"})
+    entries.sort(key=rank_key)
+    reserved = []
+    if exploration_week:
+        reserved = [e for e in entries if e["coarse_label"] == "possible"][:reserve_possible]
+    rest = [e for e in entries if e not in reserved][:max(size - len(reserved), 0)]
+    chosen = sorted(rest + reserved, key=rank_key)
+    strong = sum(1 for e in entries if e["coarse_label"] == "strong")
+    if strong > size:
+        log.warning("shortlist cap: %d papers with alignment 3-4, %d places; the coarse filter may be matching on words",
+                    strong, size)
     return chosen

@@ -16,7 +16,7 @@ from .prompting import profile_for_prompt, watched_topics_block
 PROMPT = "relevance/rerank.md"
 
 
-def is_exploration_week(day: date, every: int = 4) -> bool:
+def is_exploration_week(day: date, every: int = 4) -> bool:  # every: config/selection.yaml
     """About one week in four (D15): ISO weeks divisible by `every`. Deterministic, so reruns agree."""
     return day.isocalendar().week % every == 0
 
@@ -39,6 +39,8 @@ def build_system_prompt(profile: Profile, watched_topics: list[dict], exploratio
 def shortlist_user_message(shortlist: list[dict], previously_covered: set[str]) -> str:
     items = [{
         "paper_id": p["paper_id"], "title": p["title"], "categories": p["categories"], "abstract": p["abstract"],
+        "submitted": p["published"][:10], "source": p["source"], "age_days": p["age_days"],
+        "alignment": p["alignment"], "score": p["score"],
         "code_signals": p.get("code_signals") or {}, "coarse_label": p["coarse_label"],
         "coarse_reason": p["coarse_reason"], "previously_covered": p["paper_id"] in previously_covered,
     } for p in shortlist]
@@ -79,8 +81,8 @@ def run_rerank(shortlist: list[dict], profile: Profile, *, episode_id: str, clie
 def record_selection(paper: dict, *, episode_id: str, coarse: dict, guard_passed: bool | None,
                      rerank_doc: dict | None) -> dict:
     """Copy this episode's selection result into paper_metadata.selection (code writes it, D19)."""
-    sel: dict = {"episode_id": episode_id, "keyword_guard_passed": guard_passed,
-                 "coarse_label": coarse["label"], "coarse_reason": coarse["reason"]}
+    sel: dict = {"episode_id": episode_id, "keyword_guard_passed": guard_passed, "coarse_label": coarse["label"],
+                 "coarse_alignment": coarse["alignment"], "coarse_reason": coarse["reason"]}
     if rerank_doc is not None:
         chosen = {s["paper_id"]: s for s in rerank_doc["selected"]}
         considered = {r["paper_id"] for r in rerank_doc["ranked"]} | {x["paper_id"] for x in rerank_doc["excluded"]}

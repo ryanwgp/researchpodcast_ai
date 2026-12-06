@@ -1,0 +1,8 @@
+# Selection settings (DECISIONS D14, D15, D31). Changed by versioned pull request.
+shortlist_size: 20              # papers sent to the rerank per tranche
+exploration_reserve: 5          # places kept for 'possible' papers in an exploration week (D15)
+exploration_every_n_weeks: 4    # ISO weeks divisible by this are exploration weeks
+recency:                        # D31: score = alignment x weight
+  window_days: 91               # pool age limit; one-off backlog harvest covers the same window
+  floor: 0.75                   # weight at window_days; 1.0 for a paper submitted on the episode date
+max_shortlist_appearances: 4    # a ranked-but-unselected pool paper drops out after this many shortlists

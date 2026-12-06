@@ -62,7 +62,8 @@ class StructuredResult:
 def run_structured(*, client: ModelClient, config: ModelConfig, stage_key: str, system: str, user: str,
                    schema_name: str, code_fields: dict, provenance_stage: str, prompt_version: str,
                    rules: Callable[[dict], list[RuleError]], quarantine: QuarantineSink, cost: CostTracker,
-                   run_id: str, episode_id: str | None = None, max_attempts: int = MAX_ATTEMPTS) -> StructuredResult:
+                   run_id: str, episode_id: str | None = None, max_attempts: int = MAX_ATTEMPTS,
+                   transform: Callable[[dict], None] | None = None) -> StructuredResult:
     stage = config.stage(stage_key)
     messages: list[dict] = [{"role": "user", "content": user}]
     pending: list[dict] = []
@@ -86,6 +87,8 @@ def run_structured(*, client: ModelClient, config: ModelConfig, stage_key: str, 
             for note in v8_strip_provenance(doc):
                 log.info("%s attempt %d: %s", stage_key, attempt, note)
             doc.update(code_fields)
+            if transform is not None:
+                transform(doc)  # code-derived fields, e.g. label from alignment (D31)
             doc["provenance"] = {"stage": provenance_stage, "model": stage.model, "prompt_version": prompt_version,
                                  "run_id": run_id, "created_at": now_iso()}
             errors += [{"kind": "schema", "message": m} for m in schema_errors(schema_name, doc)]

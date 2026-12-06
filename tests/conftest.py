@@ -36,10 +36,20 @@ def batch_ids(call) -> list[str]:
     return [p["paper_id"] for p in json.loads(call["messages"][0]["content"])["papers"]]
 
 
+BAND = {"strong": 4, "possible": 2, "no": 0}
+
+
 def label_all(label_for):
-    """A scripted coarse reply that labels every paper in the batch with label_for(paper_id)."""
+    """A scripted coarse reply giving every paper in the batch an alignment band.
+
+    label_for(paper_id) returns a band 0-4, or a label name (strong=4, possible=2, no=0).
+    """
+    def band(pid):
+        v = label_for(pid)
+        return BAND[v] if isinstance(v, str) else v
+
     def reply(call):
-        return json.dumps({"results": [{"paper_id": pid, "label": label_for(pid), "reason": f"test: {label_for(pid)}"}
+        return json.dumps({"results": [{"paper_id": pid, "alignment": band(pid), "reason": f"test: band {band(pid)}"}
                                        for pid in batch_ids(call)]})
     return reply
 

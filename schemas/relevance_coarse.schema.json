@@ -17,12 +17,18 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["paper_id", "label", "reason"],
+        "required": ["paper_id", "alignment", "label", "reason"],
         "properties": {
           "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
-          "label": {"type": "string", "enum": ["strong", "possible", "no"]},
+          "alignment": {"type": "integer", "minimum": 0, "maximum": 4, "description": "Topical alignment band from the model (D31): 4 high interest, 3 medium, 2 low or in passing, 1 adjacent or unclear, 0 none."},
+          "label": {"type": "string", "enum": ["strong", "possible", "no"], "description": "Derived in code from alignment: 3-4 strong, 1-2 possible, 0 no."},
           "reason": {"type": "string", "minLength": 1, "maxLength": 300}
-        }
+        },
+        "allOf": [
+          {"if": {"properties": {"alignment": {"minimum": 3}}}, "then": {"properties": {"label": {"const": "strong"}}}},
+          {"if": {"properties": {"alignment": {"minimum": 1, "maximum": 2}}}, "then": {"properties": {"label": {"const": "possible"}}}},
+          {"if": {"properties": {"alignment": {"const": 0}}}, "then": {"properties": {"label": {"const": "no"}}}}
+        ]
       }
     },
     "provenance": {"$ref": "common.schema.json#/$defs/provenance"}

@@ -5,12 +5,14 @@ import pytest
 from conftest import FakeModel, batch_ids, label_all
 from researchpodcast.models import CostCeilingReached, CostTracker
 from researchpodcast.schemas import schema_errors
-from researchpodcast.selection.coarse import V13_DEFAULT_REASON, build_shortlist, run_coarse
+from datetime import date
+
+from researchpodcast.selection.coarse import V13_DEFAULT_REASON, build_shortlist, label_for, run_coarse
 
 
-def _papers(n):
-    return [{"paper_id": f"arxiv:2612.{i:05d}", "title": f"T{i}", "abstract": f"A{i}", "categories": ["cs.LG"]}
-            for i in range(n)]
+def _papers(n, published="2026-12-01T00:00:00Z"):
+    return [{"paper_id": f"arxiv:2612.{i:05d}", "title": f"T{i}", "abstract": f"A{i}", "categories": ["cs.LG"],
+             "published": published} for i in range(n)]
 
 
 def _run(papers, profile, model, config, quarantine, cost=None, **kw):
@@ -21,12 +23,14 @@ def _run(papers, profile, model, config, quarantine, cost=None, **kw):
 def test_labels_every_paper_and_stamps_provenance(ml_profile, model_config, quarantine):
     model = FakeModel([label_all(lambda pid: "strong" if pid.endswith("1") else "no")])
     out = _run(_papers(5), ml_profile, model, model_config, quarantine)
-    assert len(out.labels) == 5 and out.labels["arxiv:2612.00001"]["label"] == "strong"
+    assert len(out.labels) == 5
+    assert out.labels["arxiv:2612.00001"] == {"alignment": 4, "label": "strong", "reason": "test: band 4"}
+    assert out.labels["arxiv:2612.00002"]["label"] == "no"
     doc = out.documents[0]
     assert schema_errors("relevance_coarse.schema.json", doc) == []
     assert doc["batch_id"] == "run1-ml-001" and doc["tranche"] == "ml"
     assert doc["provenance"]["model"] == "claude-haiku-5-5"
-    assert doc["provenance"]["prompt_version"] == "relevance-coarse-0.2.0"
+    assert doc["provenance"]["prompt_version"] == "relevance-coarse-0.3.0"
     assert quarantine.records == [] and out.cost_usd > 0
 
 
@@ -42,7 +46,7 @@ def test_system_prompt_has_profile_without_unverified_examples(ml_profile, model
     model = FakeModel([label_all(lambda pid: "no")])
     _run(_papers(1), ml_profile, model, model_config, quarantine, watched_topics=[{"phrase": "JEPA", "weight": "high"}])
     system = model.calls[0]["system"]
-    assert system.startswith("<!-- prompt_version: relevance-coarse-0.2.0 -->")
+    assert system.startswith("<!-- prompt_version: relevance-coarse-0.3.0 -->")
     assert "Recursive self-improvement is a major interest" in system
     assert "arXiv:2612.05882" in system
     assert "2612.00239" not in system and "2612.05792" not in system
@@ -74,12 +78,12 @@ def test_retry_sends_errors_back_and_quarantines_repaired_output(ml_profile, mod
 def test_missing_results_default_to_possible_after_three_attempts(ml_profile, model_config, quarantine):
     def drop_last(call):
         ids = batch_ids(call)[:-1]
-        return json.dumps({"results": [{"paper_id": i, "label": "no", "reason": "r"} for i in ids]})
+        return json.dumps({"results": [{"paper_id": i, "alignment": 0, "reason": "r"} for i in ids]})
     papers = _papers(4)
     out = _run(papers, ml_profile, FakeModel([drop_last]), model_config, quarantine)
     last = papers[-1]["paper_id"]
     assert out.defaulted == [last]
-    assert out.labels[last] == {"label": "possible", "reason": V13_DEFAULT_REASON}
+    assert out.labels[last] == {"alignment": 1, "label": "possible", "reason": V13_DEFAULT_REASON}
     assert schema_errors("relevance_coarse.schema.json", out.documents[0]) == []
     assert [r["outcome"] for r in quarantine.records] == ["failed_after_retries"] * 3
     assert quarantine.records[0]["errors"][0]["rule_id"] == "V13"
@@ -106,16 +110,52 @@ def test_no_papers_no_calls(ml_profile, model_config, quarantine):
     assert model.calls == []
 
 
-def test_shortlist_strong_first_then_possible_capped():
-    papers = _papers(30)
-    labels = {p["paper_id"]: {"label": ["strong", "possible", "no"][i % 3], "reason": "r"} for i, p in enumerate(papers)}
-    sl = build_shortlist(papers, labels, size=12)
-    assert [p["coarse_label"] for p in sl] == ["strong"] * 10 + ["possible"] * 2
-    assert sl[0]["coarse_reason"] == "r"
+DAY = date(2026, 12, 6)
+
+
+def _labels(bands):
+    return {pid: {"alignment": a, "label": label_for(a), "reason": "r"} for pid, a in bands.items()}
+
+
+@pytest.mark.parametrize("band,label", [(4, "strong"), (3, "strong"), (2, "possible"), (1, "possible"), (0, "no")])
+def test_label_derived_from_band(ml_profile, model_config, quarantine, band, label):
+    out = _run(_papers(1), ml_profile, FakeModel([label_all(lambda pid: band)]), model_config, quarantine)
+    assert out.labels["arxiv:2612.00000"]["label"] == label
+
+
+def test_band_out_of_range_is_retried(ml_profile, model_config, quarantine):
+    bad = json.dumps({"results": [{"paper_id": "arxiv:2612.00000", "alignment": 7, "reason": "r"}]})
+    out = _run(_papers(1), ml_profile, FakeModel([bad, label_all(lambda pid: 3)]), model_config, quarantine)
+    assert out.labels["arxiv:2612.00000"]["alignment"] == 3
+    assert quarantine.records[0]["errors"][0]["kind"] == "schema"
+
+
+def test_shortlist_orders_by_alignment_times_recency():
+    papers = [
+        {**_papers(1)[0], "paper_id": "arxiv:old4", "published": "2026-09-06T00:00:00Z"},    # 91 days: 4 x 0.75 = 3.0
+        {**_papers(1)[0], "paper_id": "arxiv:new3", "published": "2026-12-06T00:00:00Z"},    # 3 x 1.0 = 3.0
+        {**_papers(1)[0], "paper_id": "arxiv:mid4", "published": "2026-10-22T00:00:00Z"},    # 45 days: 3.5055
+        {**_papers(1)[0], "paper_id": "arxiv:new2", "published": "2026-12-05T00:00:00Z"},    # 2 x 0.9973 = 1.9945
+        {**_papers(1)[0], "paper_id": "arxiv:too_old", "published": "2026-09-05T00:00:00Z"}, # 92 days: out
+        {**_papers(1)[0], "paper_id": "arxiv:zero", "published": "2026-12-06T00:00:00Z"},    # alignment 0: out
+    ]
+    labels = _labels({"arxiv:old4": 4, "arxiv:new3": 3, "arxiv:mid4": 4, "arxiv:new2": 2, "arxiv:too_old": 4, "arxiv:zero": 0})
+    sl = build_shortlist(papers, labels, on=DAY)
+    assert [(e["paper_id"], e["score"]) for e in sl] == [
+        ("arxiv:mid4", 3.5055), ("arxiv:old4", 3.0), ("arxiv:new3", 3.0), ("arxiv:new2", 1.9945)]
+    assert sl[0]["age_days"] == 45 and sl[0]["alignment"] == 4 and sl[0]["source"] == "weekly"
+
+
+def test_shortlist_capped_and_marks_backlog():
+    papers = [{**p, "intake": "backlog_harvest"} for p in _papers(30)]
+    labels = _labels({p["paper_id"]: 4 for p in papers})
+    sl = build_shortlist(papers, labels, on=DAY, size=12)
+    assert len(sl) == 12 and {e["source"] for e in sl} == {"backlog"}
 
 
 def test_shortlist_keeps_room_for_possible_in_exploration_week():
     papers = _papers(30)
-    labels = {p["paper_id"]: {"label": "strong" if i < 25 else "possible", "reason": "r"} for i, p in enumerate(papers)}
-    assert [p["coarse_label"] for p in build_shortlist(papers, labels, size=20)].count("possible") == 0
-    assert [p["coarse_label"] for p in build_shortlist(papers, labels, size=20, exploration_week=True)].count("possible") == 5
+    labels = _labels({p["paper_id"]: (4 if i < 25 else 2) for i, p in enumerate(papers)})
+    assert [e["coarse_label"] for e in build_shortlist(papers, labels, on=DAY, size=20)].count("possible") == 0
+    sl = build_shortlist(papers, labels, on=DAY, size=20, exploration_week=True)
+    assert len(sl) == 20 and [e["coarse_label"] for e in sl].count("possible") == 5
