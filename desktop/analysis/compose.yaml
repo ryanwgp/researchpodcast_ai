@@ -1,0 +1,60 @@
+# Postgres analysis copy of the paper pool, isolated on Ryan's desktop (DECISIONS D32).
+# Not part of the weekly pipeline: if this is off or broken, episodes are unaffected.
+# Runs on Docker Engine inside an isolated Linux host (see README: Hyper-V VM or
+# locked-down WSL2 distro). How to use it and what each control does: README.md
+name: rp-analysis
+
+x-hardening: &hardening
+  read_only: true                            # container's own filesystem is read-only
+  cap_drop: [ALL]                            # no Linux capabilities
+  security_opt: ["no-new-privileges:true"]   # processes can never gain privileges
+  user: postgres                             # never runs as root
+
+services:
+  db:
+    image: postgres:18-alpine
+    <<: *hardening
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql                  # socket and lock files, in memory only
+    environment:
+      POSTGRES_USER: ryan
+      POSTGRES_DB: papers
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes:
+      - pgdata:/var/lib/postgresql           # Docker-managed volume; no host folders mounted
+    networks: [airlock]
+    # No "ports:" section on purpose: nothing outside this Docker network can connect in.
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ryan", "-d", "papers"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  psql:                                      # SQL client, on demand: docker compose run --rm psql
+    image: postgres:18-alpine
+    <<: *hardening
+    profiles: [tools]
+    secrets: [pg_password]
+    networks: [airlock]
+    depends_on:
+      db: {condition: service_healthy}
+    entrypoint: ["sh", "-c", "PGPASSWORD=$$(cat /run/secrets/pg_password) exec psql -h db -U ryan -d papers"]
+    mem_limit: 256m
+    pids_limit: 50
+
+networks:
+  airlock:
+    internal: true                           # no route to the internet, the LAN or the host
+
+volumes:
+  pgdata: {}
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password.txt          # you create it on the Linux host; never committed

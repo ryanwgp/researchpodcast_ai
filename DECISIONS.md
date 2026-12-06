@@ -743,6 +743,8 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 
 **Trade-off accepted:** a single writer, so runs take a lock. The desktop copy is as fresh as its last sync. There are two SQL dialects (SQLite and Postgres), kept to plain SQL.
 
+**Desktop host (Ryan, 2026-12-06):** the desktop runs Windows 11. Postgres runs on Docker Engine inside a dedicated, locked-down WSL2 Linux distro, with no Docker Desktop: no tray app, no Windows UI, data outside the user folders and excluded from Windows Search, Windows drive mounts and interop turned off. Hyper-V was considered and not needed. Setup and controls: `desktop/analysis/README.md` and `compose.yaml`. The desktop setup is a separate, later session with a local clone; until then the repos stay in GitHub only.
+
 ---
 
 ## Open
