@@ -739,7 +739,7 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 
 **Expiry:** each weekly run deletes rows submitted more than 91 days before the episode date, and queries also filter by age. This replaces the DynamoDB TTL in D31 for the MVP.
 
-**Relation to D21 (DynamoDB, still Proposed):** D21 stays the post-MVP design for run state, requests and the app's API, and remains the AWS learning path for NoSQL. For the MVP, any run state the pipeline needs goes in the same SQLite file. If the SQLite pool serves well, D21 may shrink to the items the app needs. That is decided at the post-MVP review.
+**Relation to D21 (DynamoDB, still Proposed):** D21 stays the post-MVP design for run state, requests and the app's API, and remains the AWS learning path for NoSQL. For the MVP, any run state the pipeline needs goes in the same SQLite file, and so does the notes index from D10 (Ryan confirmed 2026-12-06): the notes stay as JSON in S3, and the index rows that point to them live in `pool.sqlite` until the companion app exists. If the SQLite pool serves well, D21 may shrink to the items the app needs. That is decided at the post-MVP review.
 
 **When to move off SQLite:** when more than one process must write at the same time (for example the app writing requests while a run is active). That is the point where a server database (DynamoDB per D21, or RDS Postgres) earns its cost.
 
