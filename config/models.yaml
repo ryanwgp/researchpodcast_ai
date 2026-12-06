@@ -1,0 +1,17 @@
+# Model per stage (DECISIONS D8). Model IDs live here, never in code.
+# Prices in USD per million tokens, Anthropic first-party API, as listed 2026-11-03.
+# Re-check before the first paid run (D8, D30). Message Batches API bills 50% of these.
+stages:
+  relevance_coarse:
+    model: claude-haiku-5-5
+    batch_api: true        # D8: nothing waits on the coarse pass
+    max_tokens: 8000
+  relevance_rerank:
+    model: claude-sonnet-5-5
+    batch_api: false
+    max_tokens: 16000
+
+prices_per_mtok:
+  claude-haiku-5-5:  {input: 0.10, output: 0.50}   # prompts up to 100K tokens
+  claude-sonnet-5-5: {input: 2.00, output: 10.00}
+batch_discount: 0.5
