@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE: fictional papers in the arXiv API Atom format (export.arxiv.org/api/query).
+     Written by hand because arXiv was unreachable from the build sandbox on 2026-12-06.
+     IDs 2612.99xxx and 2611.88007 are placeholders, not real papers. Replace with a saved real
+     listing once one is captured. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <link href="http://arxiv.org/api/query?search_query=fixture" rel="self" type="application/atom+xml"/>
+  <title type="html">ArXiv Query: fixture</title>
+  <id>http://arxiv.org/api/fixture</id>
+  <updated>2026-12-06T00:00:00-05:00</updated>
+  <opensearch:totalResults xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">9</opensearch:totalResults>
+  <opensearch:startIndex xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">0</opensearch:startIndex>
+  <opensearch:itemsPerPage xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">5</opensearch:itemsPerPage>
+  <entry>
+    <id>http://arxiv.org/abs/2612.99001v1</id>
+    <updated>2026-12-01T17:02:11Z</updated>
+    <published>2026-12-01T17:02:11Z</published>
+    <title>Gated Recursive Self-Improvement for Code Agents Under Shifting Specifications</title>
+    <summary>  We study agents that rewrite their own scaffolding when the task specification changes. A statistical gate accepts a self-modification only when it improves held-out performance. Across 40 repositories the gated loop avoids the regressions seen with ungated self-improvement.
+</summary>
+    <author>
+      <name>A. Example</name>
+    </author>
+    <author>
+      <name>B. Sample</name>
+    </author>
+    <link href="http://arxiv.org/abs/2612.99001v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.99001v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.99002v1</id>
+    <updated>2026-12-02T09:15:00Z</updated>
+    <published>2026-12-02T09:15:00Z</published>
+    <title>Pedestrian Detection in Dense Fog with Polarisation Cues</title>
+    <summary>  Fog degrades detection. As one driver said, visibility is the main detail that matters. We maintain accuracy in fog by adding polarisation channels to a standard detector and report results on two driving datasets.
+</summary>
+    <author>
+      <name>C. Placeholder</name>
+    </author>
+    <link href="http://arxiv.org/abs/2612.99002v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.99002v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.99003v1</id>
+    <updated>2026-12-02T11:40:00Z</updated>
+    <published>2026-12-02T11:40:00Z</published>
+    <title>Latent World-Models for Long-Horizon Video Prediction</title>
+    <summary>  We train a latent world-model that predicts future frames over long horizons and compare it with pixel-space baselines.
+</summary>
+    <author>
+      <name>D. Fictional</name>
+    </author>
+    <link href="http://arxiv.org/abs/2612.99003v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.99003v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.IV" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.99004v1</id>
+    <updated>2026-12-03T14:20:00Z</updated>
+    <published>2026-12-03T14:20:00Z</published>
+    <title>Detecting Hallucinated APIs in LLM-Generated Code</title>
+    <summary>  Code produced by large models often calls functions that do not exist. We propose a static check that flags such calls before execution.
+</summary>
+    <author>
+      <name>E. Invented</name>
+    </author>
+    <link href="http://arxiv.org/abs/2612.99004v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.99004v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.99005v1</id>
+    <updated>2026-12-03T16:05:00Z</updated>
+    <published>2026-12-03T16:05:00Z</published>
+    <title>Build-System Migration Practices in Open-Source Projects</title>
+    <summary>  We interview maintainers about moving from Make to newer build tools and summarise common pitfalls.
+</summary>
+    <author>
+      <name>F. Madeup</name>
+    </author>
+    <link href="http://arxiv.org/abs/2612.99005v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.99005v1" rel="related" type="application/pdf"/>
+    <arxiv:primary_category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+</feed>
