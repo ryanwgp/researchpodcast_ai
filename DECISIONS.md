@@ -55,6 +55,14 @@ Everything the listener reads, requests, rates or is told about comes through th
 
 ---
 
+## P4. MVP first, improve through use (development principle)
+
+**Status:** Decided (2026-12-06). Stated by Ryan.
+
+Get a working end-to-end MVP running and improve it from real use, instead of refining each stage deeply up front. Prompts, checklists and thresholds start simple and are tuned by evidence from runs, calibration and listening. Improvement is both manual (Ryan) and automated (agents, D29). Limits: the D25 automated gate still has to pass before the first episode, and the D26 rule still holds (a checklist's parameters change only by versioned pull request).
+
+---
+
 ## D1. Runtime: AWS
 
 **Status:** Decided (2026-12-04)
@@ -556,6 +564,45 @@ During the calibration period each episode says on air that ratings are still be
 - **General significance signal (all tranches):** skip small-scale or narrowly targeted studies that don't indicate real progress or contribute to a breakthrough area or application, and case studies whose result is predictable.
 
 **Trade-off accepted:** the wider physics sources raise coarse-filter volume (astro-ph and cond-mat are large); Haiku batch cost rises by cents a week, to be checked in the first runs.
+
+---
+
+## D28. MVP reader assesses a summary of the paper
+
+**Status:** Decided in principle (2026-12-06, Ryan, P4). Which text the reader reads is pending Ryan's pick: abstract only, abstract plus introduction and conclusion (recommended), or full text with a short summary note out.
+
+- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on a summary of the paper instead of a deep full-text extraction.
+- V1 (every quote occurs in the source) checks against whatever text the reader was given.
+- Checklist items the summary cannot answer are rated `cannot_assess`, never guessed. Their rate is tracked: a high `cannot_assess` rate in calibration is the evidence for moving to full text.
+- Step 2 of the build order stays the same: reader, the 14 validation rules and quarantine, with most unit tests on the rules because they are deterministic.
+
+**Trade-off accepted:** a thinner first assessment, especially for checks that live in methods sections (sample size, baselines, ablations).
+
+---
+
+## D29. Agentic improvement loop for the reader and calibration (build steps 2 and 3)
+
+**Status:** Decided (2026-12-06). Stated by Ryan: include agentic assessment and recursion so the system improves through test iterations faster than he can by hand. Automated and manual review both run.
+
+**Loop (runs during development, never in the weekly run):**
+1. Run the reader on a set of test papers (known-flawed set, planted-error syntheses, stability pairs, and Ryan's hand set once it exists).
+2. An **assessor agent**, on a different and stronger model than the reader (as for the critic, D8), scores each note against the fixed checklist and the D25 pass marks, and explains each miss with evidence.
+3. An **improver agent** proposes changes to the prompt from the misses.
+4. The changed prompt is re-run. It is kept only if it scores better on a **held-out** part of the test set that the improver never saw (guards against overfitting to the test papers).
+5. Repeat, up to a fixed number of rounds and a fixed cost per session, or until scores stop improving.
+
+**What the agents may and may not change (D26):**
+- May change: prompt wording, instructions, worked examples, ordering, model choice per stage (via config).
+- May not change: checklist items, the rating scale, D25 pass marks, the test sets or the held-out split. Those change only by a pull request Ryan reviews.
+- Every accepted change bumps the prompt's `prompt_version` and is proposed as a pull request with the before and after scores. Nothing is merged automatically.
+
+**Manual review alongside:** Ryan reviews each pull request with a sample of notes before and after, and spot-checks papers outside the test set.
+
+**Applies to:** step 2 (reader plus validation rules: the assessor also reviews quarantined outputs to suggest prompt fixes) and step 3 (calibration: the loop is how prompts are tuned against the three automated tests).
+
+**Reasoning:** Ryan's time is the bottleneck in calibration. A bounded, held-out, PR-gated loop speeds iteration without letting the system grade its own homework or move its own goalposts.
+
+**Trade-off accepted:** extra model cost during development (to be capped by the cost ceiling, still open), and the risk that a stronger assessor shares blind spots with the reader, which Ryan's manual review covers.
 
 ---
 
