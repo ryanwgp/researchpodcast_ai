@@ -25,6 +25,12 @@ Status values: **Decided**, **Provisional** (direction set, final choice pending
 
 **Trade-off accepted:** slightly more setup up front (container build, hosted storage, secrets) in exchange for independence from any personal hardware.
 
+**Amendment (2026-12-06, Ryan):** for the MVP, P1 is the target design rather than a hard constraint. The MVP is an experiment: it may explore other hosting and storage options, including Ryan's desktop, and the choices are reassessed against P1 before the product is scaled or matured. AWS stays in the design, because learning AWS is a project goal (P2). The guardrails that keep the way back to P1 open:
+- The pipeline runs as the same container image wherever it runs.
+- Storage sits behind interfaces (`PoolStore`, the quarantine sink), so a store can be swapped without rewriting stages.
+- Secrets come from the environment or a local `.env` that is never committed; in AWS they come from the secret manager.
+- Every MVP choice that departs from P1 is recorded as a decision, with its exit path.
+
 ---
 
 ## P2. Runtime doubles as a reusable personal cloud platform and a learning vehicle (design principle)
@@ -699,6 +705,7 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 - **Query path:** a GSI with `GSI1PK = POOL#<tranche>#available` and `GSI1SK = A<alignment>#<submitted>` reads candidates with alignment of at least 1. Code computes the blended score, because the score changes every week as papers age and so can't be stored as a sort key. The DBA analogy: index on (alignment, date), and compute the score in the query layer.
 - **Full metadata** (abstract and authors) stays in S3 as `paper_metadata` JSON (D10, D16). The pool holds index fields only.
 - Adds one item type and one GSI to the proposed DynamoDB design (D21, still Proposed).
+- **MVP:** superseded by D32 (SQLite pool file, Postgres copy on the desktop). The DynamoDB layout above is the post-MVP design.
 
 ### 6. Cost
 
@@ -713,6 +720,28 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 - New: a `backfill` command, pool storage behind an interface (in-memory for tests, DynamoDB later), and the pool lifecycle rules.
 
 **Trade-offs accepted:** a one-off scoring cost and a larger candidate pool, in exchange for episodes not being limited to one week of output. Older papers compete on alignment, discounted by age, rather than being excluded.
+
+---
+
+## D32. MVP paper pool: SQLite file in the pipeline, Postgres copy on the desktop (hybrid)
+
+**Status:** Decided (2026-12-06, Ryan). Applies the P1 amendment.
+
+**Choice (hybrid):**
+- **Pipeline store (system of record):** the paper pool (D31) is a single SQLite file written by the weekly pipeline, its only writer, once a week. In AWS the file lives in S3: the job downloads it, writes to it and uploads it back. Until AWS is ready it lives on a mounted volume. Only the path changes between the two.
+- **Analysis copy:** Ryan's desktop runs Postgres in an isolated container (an "airlock": no published ports, no host folders, an internal-only network). A sync job pulls the latest pool file outbound from S3 and loads it into Postgres. Ryan uses Postgres for deep-dive and ad hoc SQL. The copy is read-only in practice: nothing flows back to the pipeline, so a desktop that is off or broken never affects an episode.
+
+**Why this split:** Ryan knows relational databases well, so Postgres is where he is fastest at exploring. The weekly run keeps no dependency on the house (P1 still holds for the production path). The pipeline side needs no database server to run or pay for, and Python's standard library includes SQLite.
+
+**Pool table (SQLite and Postgres):** `pool(paper_id, tranche, title, abstract, abstract_url, pdf_url, primary_category, categories, submitted, version, doi, journal_ref, alignment, label, reason, prompt_version, profile_version, scored_at, status, shortlist_appearances)`. Primary key `(paper_id, tranche)`, index `(tranche, status, alignment, submitted)`. The abstract stays in the row, which settles D31 section 5 in favour of one store.
+
+**Expiry:** each weekly run deletes rows submitted more than 91 days before the episode date, and queries also filter by age. This replaces the DynamoDB TTL in D31 for the MVP. The desktop copy is reloaded in full each time, so it expires rows the same way.
+
+**Relation to D21 (DynamoDB, still Proposed):** D21 stays the post-MVP design for run state, requests and the app's API, and remains the AWS learning path for NoSQL. For the MVP, any run state the pipeline needs goes in the same SQLite file. If the SQLite pool serves well, D21 may shrink to the items the app needs. That is decided at the post-MVP review.
+
+**Alternatives kept:** Postgres as the pipeline's primary store (ties the weekly run to the desktop, which is now allowed but not needed); hosted free-tier Postgres such as Neon or Supabase; DynamoDB as designed in D31 and D21.
+
+**Trade-off accepted:** a single writer, so runs take a lock. The desktop copy is as fresh as its last sync. There are two SQL dialects (SQLite and Postgres), kept to plain SQL.
 
 ---
 
