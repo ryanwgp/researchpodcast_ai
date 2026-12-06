@@ -425,7 +425,7 @@ Get a working end-to-end MVP running and improve it from real use, instead of re
 
 ## D21. DynamoDB: single table, one overloaded GSI
 
-**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`.
+**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`. MVP scope set by D32 (2026-12-06): requests, episode and run status, notes index; the paper pool stays in SQLite.
 
 - One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
 - On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
@@ -705,7 +705,7 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 - **Query path:** a GSI with `GSI1PK = POOL#<tranche>#available` and `GSI1SK = A<alignment>#<submitted>` reads candidates with alignment of at least 1. Code computes the blended score, because the score changes every week as papers age and so can't be stored as a sort key. The DBA analogy: index on (alignment, date), and compute the score in the query layer.
 - **Full metadata** (abstract and authors) stays in S3 as `paper_metadata` JSON (D10, D16). The pool holds index fields only.
 - Adds one item type and one GSI to the proposed DynamoDB design (D21, still Proposed).
-- **MVP:** superseded by D32 (SQLite pool file, Postgres copy on the desktop). The DynamoDB layout above is the post-MVP design.
+- **MVP:** superseded by D32 (SQLite pool file in S3). The DynamoDB layout above is the post-MVP design.
 
 ### 6. Cost
 
@@ -723,26 +723,34 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 
 ---
 
-## D32. MVP paper pool: SQLite file in the pipeline, Postgres copy on the desktop (hybrid)
+## D32. MVP paper pool: one SQLite file in S3
 
-**Status:** Decided (2026-12-06, Ryan). Applies the P1 amendment.
+**Status:** Decided (2026-12-06, Ryan). Revised the same day: the desktop Postgres copy was dropped ("No need at all for any local hosting").
 
-**Choice (hybrid):**
-- **Pipeline store (system of record):** the paper pool (D31) is a single SQLite file written by the weekly pipeline, its only writer, once a week. In AWS the file lives in S3: the job downloads it, writes to it and uploads it back. Until AWS is ready it lives on a mounted volume. Only the path changes between the two.
-- **Analysis copy:** Ryan's desktop runs Postgres in an isolated container (an "airlock": no published ports, no host folders, an internal-only network). A sync job pulls the latest pool file outbound from S3 and loads it into Postgres. Ryan uses Postgres for deep-dive and ad hoc SQL. The copy is read-only in practice: nothing flows back to the pipeline, so a desktop that is off or broken never affects an episode.
+**Choice:** the paper pool (D31) is a single SQLite file, `pool.sqlite`. SQLite is an embedded engine: the whole database (tables, indexes, data) is one file, and the query engine is a library inside the pipeline's Python code (standard library `sqlite3`). There is no database server.
+- Each weekly run downloads the file from S3, runs ordinary SQL against it (insert this week's scored papers, delete rows past 91 days, select candidates), and uploads it back. S3 is where the file sits between runs. Until AWS is ready it lives on a mounted volume; only the path changes.
+- The weekly run is the only writer, once a week, and takes a lock (an S3 conditional write on the upload).
+- Deep dives read the same file.
+- **Ad hoc analysis:** Ryan downloads a copy of the file and opens it in DBeaver or the `sqlite3` shell. Nothing runs locally and nothing flows back.
 
-**Why this split:** Ryan knows relational databases well, so Postgres is where he is fastest at exploring. The weekly run keeps no dependency on the house (P1 still holds for the production path). The pipeline side needs no database server to run or pay for, and Python's standard library includes SQLite.
+**Why:** no server to run, patch or pay for, and no dependency on any local machine (P1 holds in full). Plain SQL fits Ryan's relational background.
 
-**Pool table (SQLite and Postgres):** `pool(paper_id, tranche, title, abstract, abstract_url, pdf_url, primary_category, categories, submitted, version, doi, journal_ref, alignment, label, reason, prompt_version, profile_version, scored_at, status, shortlist_appearances)`. Primary key `(paper_id, tranche)`, index `(tranche, status, alignment, submitted)`. The abstract stays in the row, which settles D31 section 5 in favour of one store.
+**Pool table:** `pool(paper_id, tranche, title, abstract, abstract_url, pdf_url, primary_category, categories, submitted, version, doi, journal_ref, alignment, label, reason, prompt_version, profile_version, scored_at, status, shortlist_appearances)`. Primary key `(paper_id, tranche)`, index `(tranche, status, alignment, submitted)`. The abstract stays in the row, which settles D31 section 5 in favour of one store.
 
-**Expiry:** each weekly run deletes rows submitted more than 91 days before the episode date, and queries also filter by age. This replaces the DynamoDB TTL in D31 for the MVP. The desktop copy is reloaded in full each time, so it expires rows the same way.
+**Expiry:** each weekly run deletes rows submitted more than 91 days before the episode date, and queries also filter by age. This replaces the DynamoDB TTL in D31 for the MVP.
 
-**Relation to D21 (DynamoDB, still Proposed):** D21 stays the post-MVP design for run state, requests and the app's API, and remains the AWS learning path for NoSQL. For the MVP, any run state the pipeline needs goes in the same SQLite file. If the SQLite pool serves well, D21 may shrink to the items the app needs. That is decided at the post-MVP review.
+**DynamoDB in the MVP (Ryan, 2026-12-06):** DynamoDB is in MVP scope and holds what more than one process writes:
+- deep-dive and rerun requests (written by the request Lambda, read and updated by tasks);
+- episode and run status (conditional writes, so a retry or double tap can't move a status backwards);
+- the notes index from D10 (written by the weekly run and by deep dives, which can overlap). The notes themselves stay as JSON in S3.
 
-**Alternatives kept:** Postgres as the pipeline's primary store (ties the weekly run to the desktop, which is now allowed but not needed); hosted free-tier Postgres such as Neon or Supabase; DynamoDB as designed in D31 and D21.
+The SQLite file holds only the paper pool, which has a single writer. Rule of thumb: one writer and analytical queries go to the SQLite file; several writers or key lookups for the app go to DynamoDB. The item layouts come from D21 (single table, one GSI), trimmed to these entities; D21's candidate-pool and consideration items are not used while the pool is in SQLite.
 
-**Trade-off accepted:** a single writer, so runs take a lock. The desktop copy is as fresh as its last sync. There are two SQL dialects (SQLite and Postgres), kept to plain SQL.
+**When to move the pool off SQLite:** when more than one process must write it at the same time. The pool would then move into DynamoDB (D21's candidate items) or a server database such as RDS Postgres.
 
+**Alternatives considered:** a Postgres analysis copy on Ryan's desktop in an isolated WSL2 container, synced from S3 (designed, then dropped as unnecessary); hosted free-tier Postgres such as Neon or Supabase; everything in DynamoDB per D21, rejected because ranking, age filters and ad hoc SQL are analytical queries that DynamoDB serves poorly; the notes index in the SQLite file, rejected because it has two writers.
+
+**Trade-off accepted:** a single writer, so runs take a lock. A downloaded copy is a snapshot, as fresh as its download.
 ---
 
 ## Open
