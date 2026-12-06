@@ -7,9 +7,9 @@ slots: 3
 
 sources:
   arxiv_categories: [cs.LG, cs.AI, stat.ML, cs.NE, cs.CL, cs.CV, cs.SE]  # DECISIONS D17; cs.SE added in D27
-  keyword_guard:            # papers from these categories only reach the LLM filter if title/abstract matches one of these (case-insensitive)
+  keyword_guard:            # papers only in these categories reach the LLM filter only if title/abstract matches a term: whole words, case-insensitive, plural allowed, trailing * = prefix (selection/keyword_guard.py)
     categories: [cs.CV, cs.SE]
-    match_any: [world model, JEPA, joint-embedding, predictive architecture, state space, Mamba, video prediction, self-supervised, architecture, neuro-symbolic, LLM, language model, agent, agentic, spec-driven, specification, code generation, generated code, self-improv, AI]
+    match_any: [world model, JEPA, joint-embedding, predictive architecture, state space, Mamba, video prediction, self-supervised, architecture, neuro-symbolic, LLM, language model, agent, agentic, spec-driven, specification, code generation, generated code, self-improv*, AI]
   window_days: 7
 
 description: >

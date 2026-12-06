@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE: fictional papers in the arXiv API Atom format (export.arxiv.org/api/query).
+     Written by hand because arXiv was unreachable from the build sandbox on 2026-12-06.
+     IDs 2612.99xxx and 2611.88007 are placeholders, not real papers. Replace with a saved real
+     listing once one is captured. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <link href="http://arxiv.org/api/query?search_query=fixture" rel="self" type="application/atom+xml"/>
+  <title type="html">ArXiv Query: fixture</title>
+  <id>http://arxiv.org/api/fixture</id>
+  <updated>2026-12-06T00:00:00-05:00</updated>
+  <opensearch:totalResults xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">9</opensearch:totalResults>
+  <opensearch:startIndex xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">5</opensearch:startIndex>
+  <opensearch:itemsPerPage xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">5</opensearch:itemsPerPage>
+</feed>
