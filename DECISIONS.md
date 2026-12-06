@@ -55,6 +55,14 @@ Everything the listener reads, requests, rates or is told about comes through th
 
 ---
 
+## P4. MVP first, improve through use (development principle)
+
+**Status:** Decided (2026-12-06). Stated by Ryan.
+
+Get a working end-to-end MVP running and improve it from real use, instead of refining each stage deeply up front. Prompts, checklists and thresholds start simple and are tuned by evidence from runs, calibration and listening. Improvement is both manual (Ryan) and automated (agents, D29). Limits: the D25 automated gate still has to pass before the first episode, and the D26 rule still holds (a checklist's parameters change only by versioned pull request).
+
+---
+
 ## D1. Runtime: AWS
 
 **Status:** Decided (2026-12-04)
@@ -301,7 +309,7 @@ Everything the listener reads, requests, rates or is told about comes through th
 
 **ML selection mode C:** each week, prefer "anchor plus context" (the most relevant paper, plus one that supports or extends it and one that competes with or challenges it, all genuinely addressing the same problem). If no strong connected set exists, fall back to pure relevance and let synthesis report honestly, often "no shared theme". The episode states on air which mode was used and why the papers were chosen. Synthesis compares; it does not find trends (D6).
 
-**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar, selection rules), merged at run time with watched topics from DynamoDB (D11).
+**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar (renamed significance bar in D26), selection rules), merged at run time with watched topics from DynamoDB (D11).
 
 **Two-stage selection:**
 1. Haiku 5.5 coarse pass over every abstract (batched): `strong` / `possible` / `no` with a one-line reason.
@@ -494,6 +502,114 @@ If everything succeeds on Sunday morning the episode publishes then; the retry p
 **Reasoning:** Ryan wants one self-contained product. The feed is already on the phone and already notifies on new items, so it covers the gap until the app exists without adding a channel.
 
 **Trade-off accepted:** before the app, a run that fails so badly it cannot publish even a notice (for example the feed upload itself fails) is silent until Monday morning. A CloudWatch alarm on that case emails the account owner under the P3 exemption.
+
+---
+
+## D25. Calibration gate: automated tests first, hand test set during the first four weeks
+
+**Status:** Decided (2026-12-06), option B.
+
+**Gate before the first episode:** the three tests that need none of Ryan's time must pass.
+
+| Test | Pass mark |
+|---|---|
+| Critic catches planted errors: 10 syntheses with one deliberate flaw each (false trend, inflated support level, hidden conflict) plus 5 clean ones | Catches at least 9 of 10 flaws and approves at least 3 of 5 clean ones |
+| Known-flawed papers: about 10 retracted or PubPeer-criticised papers whose flaw shows in the paper itself | Reader flags the flaw, or downgrades the affected claim, in at least 7 of 10 |
+| Stability: reader run twice on 5 papers | Same rating on at least 80% of claims |
+
+**Measured during the first four weeks:**
+
+| Test | Pass mark |
+|---|---|
+| Ryan's hand test set: papers he rates before seeing the reader's notes | Matches him or is one rating step away on at least 80% of claims, and never rates as supported a claim he rated overclaimed |
+| OpenReview: about 30 ICLR papers | Reader finds at least half the evidence weaknesses the reviewers name (named weaknesses, not scores: acceptance reflects novelty as much as evidence) |
+
+During the calibration period each episode says on air that ratings are still being calibrated.
+
+**Open:** size and tranche mix of the hand test set (handover suggests 10 to 15; 5 ML papers is enough to start).
+
+**Reasoning:** the automated tests protect against the worst failure, trusting unchecked ratings, without waiting on Ryan's reading time; the hand set and OpenReview still run, with the on-air caveat covering the gap.
+
+**Trade-off accepted:** the first four episodes are heard before human agreement is measured.
+
+---
+
+## D26. Selection judges topic; quality is audited by fixed, versioned field checklists
+
+**Status:** Decided (2026-12-06). Stated by Ryan.
+
+**Requirement (Ryan):** interest profiles and the relevance stages judge topic and significance only. Quality is judged by a structured, auditable framework based on each field's established standards, so that the judgment parameters (not the individual judgments) stay fixed over time.
+
+**Choice:**
+- **Profiles:** example papers are marked on topic only. `negative_signals` hold topical and significance signals only. `quality_bar` is renamed `significance_bar` and states topical significance (scale, breadth, sign of real progress). Quality signals previously in the profiles (small samples with broad claims, animal results framed as human, physics analogy as mechanism, benchmark-only capability claims, missing code or ablations) already exist as items in the reader's field checklists and are judged only there.
+- **Reader checklists are the audit framework.** Each field module (`prompts/reader/modules/`) is a fixed checklist adapted from established standards (ML: NeurIPS paper checklist and REFORMS; physics and brain: the field checks in each module). For every item that bears on a claim, the reader answers against the checklist with a quote from the paper as evidence (paper_note schema).
+- **Parameters stay fixed:** checklist items, rating scale and pass marks change only by pull request that bumps the module's `prompt_version`, and a changed module must pass the D25 automated tests before it is used. Every note records the module version, so ratings can be traced to the parameters that produced them. Listener feedback never edits a checklist; trust ratings go to the calibration log (D15).
+- **Slot gate moves after the reader:** the rerank no longer guesses quality from the abstract. A paper that fails the reader's checklist is treated like any persistent failure (D23): the slot is refilled once from the ranked list, or left empty.
+
+**To implement (next):** `prompts/relevance/rerank.md` and `schemas/rerank.schema.json` still use a per-paper `quality_bar` field and the `below_quality_bar` reason; change them to `significance` and `below_significance_bar`, and update `tests/test_schemas.py`.
+
+**Reasoning:** an LLM asked "is this good?" drifts with prompt wording and model versions; a versioned checklist with quoted evidence can be audited and recalibrated. Keeping topic and quality apart mirrors D15's split between interest and trust.
+
+**Trade-off accepted:** the reader runs on some papers that then fail the checklist, at about $0.20 each.
+
+---
+
+## D27. Profile scope revised from Ryan's example papers
+
+**Status:** Decided (2026-12-06). ML scope follows Claude's recommended option (widen) pending Ryan's explicit pick; physics and brain from Ryan's marks on 24 papers.
+
+- **ML** widened from architectures only to AI from architectures to agents and applied practice: recursive self-improvement (major but not the only interest), agents that adapt to changed rules, spec-driven development and correctness of AI-generated code, AI designed for real-world decisions. Architecture topics stay, mostly at medium weight. `cs.SE` added behind a keyword guard. Removed the negative signals that rejected applied work ("existing model applied unchanged", "prompting without architectural insight").
+- **Physics** weighs theory and application equally (to refine in early testing) and widens to particle physics, gravitational waves, dark matter and dark energy, stellar physics and cosmology, quantum computing (housed here), and quantum effects in materials and chips. Sources add `hep-ph`, `hep-ex`, `astro-ph.CO`, `astro-ph.HE`, `astro-ph.SR`, `physics.app-ph`.
+- **Brain:** animal-only studies removed from scope; AI consciousness stays in this tranche; moral or ethical reflection without new understanding is out; brain-network interaction at scale and theory of neural dynamics move up.
+- **General significance signal (all tranches):** skip small-scale or narrowly targeted studies that don't indicate real progress or contribute to a breakthrough area or application, and case studies whose result is predictable.
+
+**Trade-off accepted:** the wider physics sources raise coarse-filter volume (astro-ph and cond-mat are large); Haiku batch cost rises by cents a week, to be checked in the first runs.
+
+---
+
+## D28. MVP reader assesses a summary of the paper
+
+**Status:** Decided (2026-12-06, Ryan, P4). Reader input for the MVP: **abstract, introduction and conclusion** (chosen over abstract only and over full text with a short summary note out).
+
+- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on the abstract, introduction and conclusion (roughly a quarter of the paper) instead of a deep full-text extraction. The source adapter extracts these sections; where a paper's sections can't be identified, the reader gets the abstract plus the first and last pages of text, and the note records which was used.
+- V1 (every quote occurs in the source) checks against whatever text the reader was given.
+- Checklist items the summary cannot answer are rated `cannot_assess`, never guessed. Their rate is tracked: a high `cannot_assess` rate in calibration is the evidence for moving to full text.
+- Step 2 of the build order stays the same: reader, the 14 validation rules and quarantine, with most unit tests on the rules because they are deterministic.
+
+**Trade-off accepted:** a thinner first assessment, especially for checks that live in methods sections (sample size, baselines, ablations).
+
+---
+
+## D29. Agentic improvement loop for the reader and calibration (build steps 2 and 3)
+
+**Status:** Decided (2026-12-06). Stated by Ryan: include agentic assessment and recursion so the system improves through test iterations faster than he can by hand. Automated and manual review both run.
+
+**Loop (runs during development, never in the weekly run):**
+1. Run the reader on a set of test papers (known-flawed set, planted-error syntheses, stability pairs, and Ryan's hand set once it exists).
+2. An **assessor agent**, on a different and stronger model than the reader (as for the critic, D8), scores each note against the fixed checklist and the D25 pass marks, and explains each miss with evidence.
+3. An **improver agent** proposes changes to the prompt from the misses.
+4. The changed prompt is re-run. It is kept only if it scores better on a **held-out** part of the test set that the improver never saw (guards against overfitting to the test papers).
+5. Repeat, up to a fixed number of rounds and a fixed cost per session, or until scores stop improving.
+
+**What the agents may and may not change (D26):**
+- May change: prompt wording, instructions, worked examples, ordering, model choice per stage (via config).
+- May not change: checklist items, the rating scale, D25 pass marks, the test sets or the held-out split. Those change only by a pull request Ryan reviews.
+- Each loop run works on its own branch. Every accepted change is one commit that bumps the prompt's `prompt_version` and records the before and after scores in the commit message. The run ends with one pull request. Nothing is merged automatically.
+
+**Review of every proposed change (Ryan, 2026-12-06):**
+- Agent adjustments are individual commits, not one pull request each. Ryan reviews the run's single pull request before merge, with a sample of notes before and after, and merges it himself. He also spot-checks papers outside the test set.
+- Before merge, a separate **audit agent** checks the pull request for unwanted adjustments, commit by commit as well as the net diff (a drift can be added in one commit and hidden by a later one). It is independent of the improver and assessor: a fresh session with no access to their reasoning, given only the diff, the fixed checklist, the D25 pass marks and the test-set definitions. It looks for:
+  - drift in judgment criteria: wording that softens or hardens a checklist item, or changes what counts as supported or overclaimed, without changing the item's text
+  - changes to checklist items, the rating scale, pass marks, test sets or the held-out split, which are forbidden here
+  - instructions that would help the reader pass the tests without reading better, such as hints about specific test papers
+  - score gains that come only from the training part of the test set
+- The audit writes a pass, flag or fail report on the PR. A fail blocks the merge until Ryan decides; a flag is for Ryan to weigh. The audit agent never edits the PR.
+
+**Applies to:** step 2 (reader plus validation rules: the assessor also reviews quarantined outputs to suggest prompt fixes) and step 3 (calibration: the loop is how prompts are tuned against the three automated tests).
+
+**Reasoning:** Ryan's time is the bottleneck in calibration. A bounded, held-out, PR-gated loop speeds iteration without letting the system grade its own homework or move its own goalposts.
+
+**Trade-off accepted:** extra model cost during development (to be capped by the cost ceiling, still open), and the risk that a stronger assessor shares blind spots with the reader, which Ryan's manual review covers.
 
 ---
 

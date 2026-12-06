@@ -1,49 +1,97 @@
-# DRAFT: drafted by Claude from handover.md. Ryan to edit description and keywords and supply examples.
+# DRAFT 0.2 (2026-12-06): rewritten from Ryan's marks on 12 papers and his answers (DECISIONS D27).
+# Description is Claude's wording of Ryan's answers; Ryan to edit.
 tranche: physics
-name: Physics, theory first
+name: Physics, fundamentals and their applications
 rank: 2
 slots: 2
 
 sources:
-  arxiv_categories: [quant-ph, nucl-th, hep-th, gr-qc, cond-mat]
+  arxiv_categories: [quant-ph, hep-th, hep-ph, hep-ex, gr-qc, astro-ph.CO, astro-ph.HE, astro-ph.SR, cond-mat, physics.app-ph]  # widened in D27
   window_days: 7
 
 description: >
-  I'm most interested in theoretical physics: new ideas about the foundations,
-  quantum theory, gravity and spacetime, and how matter behaves at the deepest
-  level. I also want striking experimental results when they test a real
-  theoretical question. I'm not a physicist, so I value papers whose central idea
-  can be explained without the mathematics, and I want an honest view of how
-  established or speculative a result is.
+  I want to follow research on the fundamentals of the physical world:
+  quantum physics, particle physics, gravitation and gravitational waves,
+  dark matter and dark energy, stellar physics and cosmology. I weigh theory
+  and application equally: new ideas about foundations interest me as much as
+  physics applied to real-world problems, especially quantum computing and
+  quantum effects in materials and chips, and work that cuts across my other
+  interests. I'm not a physicist, so I need some initial context, but this is
+  the kind of research I want. I skip papers that are mainly mathematics,
+  niche device engineering that would need a lot of setup to see why it
+  matters, and observational results with no new idea.
 
 keywords:
   high:
-    - foundations of quantum mechanics
-    - quantum gravity and the nature of spacetime
-    - quantum information and its link to physics (entanglement, information in black holes)
-    - experimental tests of fundamental theory
+    - foundations of quantum mechanics (measurement, Bell tests, determinism, where the quantum rules come from)
+    - experimental and analogue-system tests of fundamental theory
+    - quantum gravity, the nature of spacetime and quantum cosmology
+    - gravitational waves and what they reveal
+    - dark matter and dark energy
+    - stellar physics and black holes, when they test or extend theory
+    - fundamental particle physics
+    - quantum computing applied to real problems, and demonstrations on real hardware
+    - quantum effects in materials, chips and computing hardware, when the physics is the point
   medium:
+    - links between information, thermodynamics and physical phases
+    - quantum information and entanglement tied to physical questions
     - emergent phenomena in condensed matter (new phases, topological matter)
-    - cosmology and gravitational-wave results with theoretical implications
-    - nuclear and particle theory with testable predictions
+    - computational methods that speed up fundamental investigation (for example faster gravitational-wave inference)
+    - physics that cuts across AI or the brain
   low:
-    - quantum computing hardware progress, when it tests physics rather than engineering
+    - nuclear theory with testable predictions
 
-negative_signals:
-  - Highly technical extensions of a known calculation with no new idea a non-specialist could grasp
-  - Purely mathematical results with no physical claim
-  - Incremental materials or device results (belongs to engineering tranche, later)
-  - Speculative claims framed as findings without testable predictions
+negative_signals:   # topical and significance signals only; quality is judged by the reader checklist (D26)
+  - Mainly mathematical results (formal structures, existence proofs) with little physical content
+  - Technical extensions of a known calculation that a non-specialist could not see the point of
+  - Niche device or fabrication engineering that needs a lot of context to see why it matters
+  - Observational or descriptive results with no new idea, test or innovation
+  - Small-scale or narrowly targeted studies that don't indicate real progress
 
-examples:
-  wanted: []      # TODO(Ryan): 3 to 5 real papers
-  not_wanted: []  # TODO(Ryan): 3 to 5 real papers
+examples:   # topical examples only (D26); all checked against the arXiv listing of 2026-12-04
+  wanted:
+    - id: "arXiv:2612.04518"
+      title: "Determinism, superdeterminism, and measurement independence in Bell-type setups"
+      reason: "Foundations research I want, with initial context for a non-expert"
+    - id: "arXiv:2612.04929"
+      title: "Spacetime Statistical Mechanics"
+      reason: "Where the quantum rules come from"
+    - id: "arXiv:2612.05798"
+      title: "Thermal phases distinguished by information composition"
+      reason: "Information and physical phases"
+    - id: "arXiv:2612.04815"
+      title: "Probing the Quantum Nature of Inflation with a Superconducting-Circuit Analogue"
+      reason: "Major yes: a lab test of fundamental theory, understandable as a non-expert"
+    - id: "arXiv:2612.06246"
+      title: "Probing Regular Black Holes Through Their Explosions"
+      reason: "Very interesting content: an observable test of black hole models"
+    - id: "arXiv:2612.05936"
+      title: "Creation of an Expanding Universe from an Oscillating State in Quantum Cosmology"
+      reason: "Cosmology and stellar-scale physics alongside quantum"
+    - id: "arXiv:2612.05627"
+      title: "Realization of Discrete-Time Quantum Walks via Dynamic Circuits"
+      reason: "Physics applied to real-world problems, cross-cutting with my other interests"
+    - id: "arXiv:2612.06190"
+      title: "Accelerating Bayesian inference of GWTC-4.0 with GPU-native samplers"
+      reason: "Cross-cuts gravitational waves, stellar physics and computation"
+  not_wanted:
+    - id: "arXiv:2612.05602"
+      title: "Non-Hausdorff Topologies for Quantum Non-Individuality: Clouds and Quasi-Sets"
+      reason: "Far too mathematical"
+    - id: "arXiv:2612.06195"
+      title: "A rotating black-hole mimicker at all spins: the black shell, its thermodynamics and its electromagnetic observables"
+      reason: "Observational rather than new or innovative"
+    - id: "arXiv:2612.04484"
+      title: "Strain Tuning of Diamond Group-IV Color Centers Coherently Coupled to Nanophotonic Cavities"
+      reason: "Too technical and niche; would need a lot of context to see why it matters"
+    - id: "arXiv:2612.04479"
+      title: "3+1D SU(2) Yang-Mills lattice gauge theory with tree tensor networks: gauge observables, entanglement, and magic"
+      reason: "Too technical and niche, as above"
 
-quality_bar: >
-  Theory: the paper states a clear idea, shows it is internally consistent and
-  recovers known limits, and ideally makes a testable prediction. Experiment:
-  the result reports statistical significance and systematic uncertainties.
-  A slot stays empty in a week with no paper clearing this bar.
+significance_bar: >   # was quality_bar; topical significance only (D26)
+  The paper offers a new idea, test or application within the profile's scope
+  that a non-specialist could be given the context to appreciate. A slot stays
+  empty in a week with no such paper.
 
 selection:
   mode: pure_relevance   # single-paper explainers, no synthesis (handover section 6)
