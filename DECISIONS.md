@@ -596,7 +596,14 @@ During the calibration period each episode says on air that ratings are still be
 - May not change: checklist items, the rating scale, D25 pass marks, the test sets or the held-out split. Those change only by a pull request Ryan reviews.
 - Every accepted change bumps the prompt's `prompt_version` and is proposed as a pull request with the before and after scores. Nothing is merged automatically.
 
-**Manual review alongside:** Ryan reviews each pull request with a sample of notes before and after, and spot-checks papers outside the test set.
+**Review of every proposed change (Ryan, 2026-12-06):**
+- Every agent-proposed adjustment arrives as a pull request that Ryan reviews and merges himself, with a sample of notes before and after. He also spot-checks papers outside the test set.
+- Before merge, a separate **audit agent** checks each PR for unwanted adjustments. It is independent of the improver and assessor: a fresh session with no access to their reasoning, given only the diff, the fixed checklist, the D25 pass marks and the test-set definitions. It looks for:
+  - drift in judgment criteria: wording that softens or hardens a checklist item, or changes what counts as supported or overclaimed, without changing the item's text
+  - changes to checklist items, the rating scale, pass marks, test sets or the held-out split, which are forbidden here
+  - instructions that would help the reader pass the tests without reading better, such as hints about specific test papers
+  - score gains that come only from the training part of the test set
+- The audit writes a pass, flag or fail report on the PR. A fail blocks the merge until Ryan decides; a flag is for Ryan to weigh. The audit agent never edits the PR.
 
 **Applies to:** step 2 (reader plus validation rules: the assessor also reviews quarantined outputs to suggest prompt fixes) and step 3 (calibration: the loop is how prompts are tuned against the three automated tests).
 
