@@ -232,7 +232,7 @@ def test_relevance_outputs_validate():
     assert errors("relevance_coarse.schema.json", coarse)
     rerank = {"schema_version": "0.1.0", "episode_id": "weekly-2026-12-06", "tranche": "physics",
               "selection_mode": "pure_relevance", "mode_reason": "single-paper explainers", "provenance": prov,
-              "selected": [{"paper_id": "arxiv:2512.00002", "role": "relevance", "rationale": "r", "quality_bar": "q"}],
+              "selected": [{"paper_id": "arxiv:2512.00002", "role": "relevance", "rationale": "r", "significance": "q"}],
               "empty_slots_reason": "only one paper plausibly clears the bar",
               "ranked": [{"paper_id": "arxiv:2512.00002", "rank": 1, "note": "n"}],
               "excluded": [{"paper_id": "arxiv:2512.00003", "reason": "belongs_to_other_tranche", "other_tranche": "brain", "note": "criticality in cortex"}]}

@@ -1,4 +1,4 @@
-<!-- prompt_version: relevance-coarse-0.1.0 -->
+<!-- prompt_version: relevance-coarse-0.2.0 -->
 
 # Relevance filter: coarse pass
 
@@ -16,7 +16,7 @@ Judge the paper's central question, not its vocabulary. A paper that mentions "t
 
 Expect most papers to be `no`. In a typical batch, `strong` should be uncommon. If you find yourself labelling more than about one in ten papers `strong`, you are matching on words; tighten.
 
-Do not judge quality here beyond obvious negative signals. The quality bar is applied later.
+Judge topic only. Do not judge the quality of the evidence: the reader's field checklist does that later (D26). Obvious negative signals from the profile still count.
 
 ## Reasons
 
