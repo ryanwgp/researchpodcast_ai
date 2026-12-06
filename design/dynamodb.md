@@ -1,6 +1,8 @@
 # DynamoDB design
 
-**Status:** draft 0.1, 2026-12-04. Decision record: DECISIONS.md D21. Builds on D10 (S3 notes, DynamoDB index), D11 (requests, candidates, watched topics), D15 (ratings), D16 (digest, nothing long-form in DynamoDB), D18 (quarantine), D19 (selection history).
+**Status:** 0.2, 2026-12-06, MVP scope per D32 (reviewed with Ryan). Decision record: DECISIONS.md D21.
+
+**MVP trim (D32):** the paper pool lives in `pool.sqlite` in S3, so the Paper, Alias and Consideration items and access patterns P1 to P4 are not in this table. They are kept below, struck through, as the layout to use if the pool ever moves here. Everything that more than one process writes stays here. Builds on D10 (S3 notes, DynamoDB index), D11 (requests, candidates, watched topics), D15 (ratings), D16 (digest, nothing long-form in DynamoDB), D18 (quarantine), D19 (selection history).
 
 ## How DynamoDB design differs from what you know
 
@@ -28,7 +30,7 @@ Single-table design is a recommendation, not the only reasonable choice. Five sm
 | Deletion protection | On | Terraform or a console slip cannot drop it |
 | Encryption | AWS owned key (default) | No KMS cost; nothing here needs a customer key |
 
-**Cost:** roughly 7,000 writes and a few thousand reads a week, well under 100 MB stored. On-demand and storage come to cents a month. The main cost driver is storing a pool record for every fetched paper; TTL removes the ones never shortlisted.
+**Cost:** with the pool in SQLite, a few hundred writes and reads a week, well under 10 MB stored: cents a month. The SQLite pool file in S3 has versioning on, for the same reason as point-in-time recovery here.
 
 ## Access patterns
 
@@ -36,10 +38,10 @@ Pipeline (weekly run and deep dives):
 
 | # | Question | Operation |
 |---|---|---|
-| P1 | Have I already fetched this paper? | GetItem `PAPER#{id}` / `META` |
-| P2 | Resolve a DOI or source ID to a paper | GetItem `ALIAS#{alias}` / `ALIAS` |
-| P3 | This week's candidate pool for a tranche, strongest first | Query GSI1 `POOL#{episode}#{tranche}`, `begins_with(GSI1SK, "strong#")`, then `"possible#"` |
-| P4 | Full selection history of a paper | Query `PAPER#{id}`, `begins_with(SK, "CONS#")` |
+| P1 | (moved to SQLite) Have I already fetched this paper? | GetItem `PAPER#{id}` / `META` |
+| P2 | (moved to SQLite) Resolve a DOI or source ID to a paper | GetItem `ALIAS#{alias}` / `ALIAS` |
+| P3 | (moved to SQLite) This week's candidate pool for a tranche, strongest first | Query GSI1 `POOL#{episode}#{tranche}`, `begins_with(GSI1SK, "strong#")`, then `"possible#"` |
+| P4 | (moved to SQLite) Full selection history of a paper | Query `PAPER#{id}`, `begins_with(SK, "CONS#")` |
 | P5 | Latest valid note for a paper | Query `PAPER#{id}`, `begins_with(SK, "NOTE#")`, newest first, filter `status = valid` |
 | P6 | Active watched topics to merge into profiles | Query `WATCH` |
 | P7 | Resume a failed run: which stages are done? | Query `EPISODE#{id}`, `begins_with(SK, "RUN#")` |
@@ -59,7 +61,7 @@ App and API:
 | A6 | Candidates for a topic request | Query `REQUEST#{id}`, `begins_with(SK, "CAND#")` |
 | A7 | Pick candidates | UpdateItem request META: set `selected`, status `awaiting_selection` to `running` (conditional) |
 | A8 | Watch, re-weight or stop watching a topic | Put or Update `WATCH` / `TOPIC#{slug}` |
-| A9 | Paper detail (metadata, which episodes, notes) | Query `PAPER#{id}` |
+| A9 | Paper detail (metadata, which episodes, notes) | Metadata from `pool.sqlite`; notes: Query `PAPER#{id}`, `NOTE#` prefix |
 | A10 | Notification inbox, newest first (D24) | Query `INBOX`, descending |
 | A11 | Register or refresh the phone's push token | PutItem `DEVICE` / `TOKEN#{hash}` |
 | P11 | Unfinished runs at a retry pass or the cut-off (D23) | Query GSI1 `RUNS#unfinished` |
@@ -70,9 +72,9 @@ The app never talks to DynamoDB directly. It calls the API (Lambda), which runs 
 
 | Entity | PK | SK | GSI1PK | GSI1SK | TTL |
 |---|---|---|---|---|---|
-| Paper | `PAPER#{paper_id}` | `META` | | | 180 days unless shortlisted |
-| Alias | `ALIAS#{doi or source_id}` | `ALIAS` | | | follows paper |
-| Consideration | `PAPER#{paper_id}` | `CONS#{episode_id}#{tranche}` | `POOL#{episode_id}#{tranche}` | `{coarse_label}#{rank:03}#{paper_id}` | 90 days if `no` |
+| ~~Paper~~ (SQLite) | `PAPER#{paper_id}` | `META` | | | 180 days unless shortlisted |
+| ~~Alias~~ (SQLite) | `ALIAS#{doi or source_id}` | `ALIAS` | | | follows paper |
+| ~~Consideration~~ (SQLite) | `PAPER#{paper_id}` | `CONS#{episode_id}#{tranche}` | `POOL#{episode_id}#{tranche}` | `{coarse_label}#{rank:03}#{paper_id}` | 90 days if `no` |
 | Note index | `PAPER#{paper_id}` | `NOTE#{version}#{created_at}` | `NOTES#{tranche}` | `{created_at}#{paper_id}` | |
 | Episode | `EPISODE#{episode_id}` | `META` | `RUNS#unfinished` while running, `EPISODES` once published | `{created_at}`, then `{published_at}` | |
 | Segment | `EPISODE#{episode_id}` | `SEG#{nn}` | | | |

@@ -425,7 +425,7 @@ Get a working end-to-end MVP running and improve it from real use, instead of re
 
 ## D21. DynamoDB: single table, one overloaded GSI
 
-**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`. MVP scope set by D32 (2026-12-06): requests, episode and run status, notes index; the paper pool stays in SQLite.
+**Status:** Decided (2026-12-06, Ryan, after a three-step review of entities, access patterns, and status and write rules), trimmed to the MVP scope set by D32: requests, episode and run status, notes index, ratings, quarantine, watched topics. The paper pool stays in SQLite. Full design: `design/dynamodb.md` 0.2.
 
 - One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
 - On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
@@ -577,7 +577,7 @@ During the calibration period each episode says on air that ratings are still be
 
 **Status:** Decided (2026-12-06, Ryan, P4). Reader input for the MVP: **abstract, introduction and conclusion** (chosen over abstract only and over full text with a short summary note out).
 
-- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on the abstract, introduction and conclusion (roughly a quarter of the paper) instead of a deep full-text extraction. The source adapter extracts these sections; where a paper's sections can't be identified, the reader gets the abstract plus the first and last pages of text, and the note records which was used.
+- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on the abstract, introduction and conclusion (roughly a quarter of the paper) instead of a deep full-text extraction. The source adapter takes these sections from arXiv's HTML version (D7). Where a paper has no HTML version, or its sections can't be identified, the whole PDF is sent to Claude as native PDF input and the reader is told to use the abstract, introduction and conclusion (Ryan, 2026-12-06; about $0.10 per paper). The note records which source was used.
 - V1 (every quote occurs in the source) checks against whatever text the reader was given.
 - Checklist items the summary cannot answer are rated `cannot_assess`, never guessed. Their rate is tracked: a high `cannot_assess` rate in calibration is the evidence for moving to full text.
 - Step 2 of the build order stays the same: reader, the 14 validation rules and quarantine, with most unit tests on the rules because they are deterministic.
@@ -751,6 +751,28 @@ The SQLite file holds only the paper pool, which has a single writer. Rule of th
 **Alternatives considered:** a Postgres analysis copy on Ryan's desktop in an isolated WSL2 container, synced from S3 (designed, then dropped as unnecessary); hosted free-tier Postgres such as Neon or Supabase; everything in DynamoDB per D21, rejected because ranking, age filters and ad hoc SQL are analytical queries that DynamoDB serves poorly; the notes index in the SQLite file, rejected because it has two writers.
 
 **Trade-off accepted:** a single writer, so runs take a lock. A downloaded copy is a snapshot, as fresh as its download.
+---
+
+## D33. Guards against hung jobs and endless loops
+
+**Status:** Decided (2026-12-06, Ryan), from a risk audit of the design.
+
+**Already in place (kept):** model output validation retries at most 3 times, then quarantines (D18). The critic loop is capped at 2 rounds. arXiv calls retry 4 times with backoff. A batch waits at most 6 hours, then the items run one by one. Retry passes run on a fixed schedule, with a Monday 05:00 cut-off (D23). The $8 run and $3 deep-dive cost ceilings are checked before every model call (D30). The D29 improvement loop has fixed rounds and a fixed cost, and runs in development only.
+
+**Added:**
+- **Wall-clock limit per task:** ECS has no maximum runtime, so the CLI enforces one: 3 hours for the weekly run and 45 minutes for a deep dive. At the limit, the task records `failed` with the reason and exits. Completed stages stay resumable (D7).
+- **Heartbeat:** a running task updates `heartbeat_at` on its episode row every 5 minutes. A heartbeat older than 15 minutes means the task is dead. Retry passes and the cut-off treat it as failed and resume from the last completed stage. A retry pass skips a run whose heartbeat is fresh, so it never overlaps a slow main run.
+- **Task-stopped rule:** an EventBridge rule on ECS "task stopped" events marks the episode or request `failed` if it is still in a running state, and raises the CloudWatch alarm (D24, P3 exemption).
+- **Agent tool loops:** the reader's tool loop (D7) stops after 8 tool turns, and each paper has a token cap. Hitting either means the note is quarantined, not retried in a loop.
+- **HTTP timeouts:** every outbound call (arXiv, Anthropic, S3) has a request timeout, so a silent connection can't hang a stage.
+- **Single writer on `pool.sqlite`:** the run takes a lock object in S3 with a lease (written only if it doesn't exist, with an expiry time). It uploads the pool only if the file is unchanged since download (ETag check), and releases the lock at the end. An expired lease can be taken over by the next run.
+- **Idempotent starts:** the episode row is created only if it doesn't already exist, so a scheduler firing twice starts one run.
+- **Abandoned requests:** the weekly run marks requests still in `awaiting_selection` after 7 days as `expired`, matching the candidates' TTL.
+
+**Not adopted for the MVP:** an AWS Budgets action that stops tasks at the monthly limit. The per-run ceilings and the budget email are enough at this scale. Revisit if a run ever overspends.
+
+**Where status is visible:** DynamoDB console item explorer (episode, `RUN#`, `QUAR#` and request items), ECS console (task state and stop reason), CloudWatch Logs and alarms, and later the app (D24).
+
 ---
 
 ## Open
