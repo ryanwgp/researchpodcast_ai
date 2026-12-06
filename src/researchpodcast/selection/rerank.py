@@ -39,7 +39,7 @@ def build_system_prompt(profile: Profile, watched_topics: list[dict], exploratio
 def shortlist_user_message(shortlist: list[dict], previously_covered: set[str]) -> str:
     items = [{
         "paper_id": p["paper_id"], "title": p["title"], "categories": p["categories"], "abstract": p["abstract"],
-        "submitted": p["published"][:10], "source": p["source"], "age_days": p["age_days"],
+        "submitted": p["published"][:10], "origin": p["origin"], "age_days": p["age_days"],
         "alignment": p["alignment"], "score": p["score"],
         "code_signals": p.get("code_signals") or {}, "coarse_label": p["coarse_label"],
         "coarse_reason": p["coarse_reason"], "previously_covered": p["paper_id"] in previously_covered,

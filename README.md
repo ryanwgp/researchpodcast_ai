@@ -23,6 +23,8 @@ Without Docker: `uv run --group dev pytest` (code lives in `src/researchpodcast/
 | `selection/keyword_guard.py` | Keyword guard in front of the coarse filter (D17, D20, D27) |
 | `selection/coarse.py` | [2a] Coarse filter (Haiku): alignment band 0-4 per paper, V13 fallback, shortlist |
 | `selection/scoring.py`, `config/selection.yaml` | Shortlist ranking: alignment x linear recency weight (D31) |
+| `selection/pool.py` | Candidate pool for backlog and weekly papers, with the D31 lifecycle (in memory now; DynamoDB later) |
+| `backfill.py` | One-off backlog harvest: fetch 91 days in chunks, guard, score alignment, add to the pool (D31) |
 | `selection/rerank.py` | [2b] Rerank and slot selection (Sonnet), exploration weeks |
 | `selection/pipeline.py` | One tranche end to end: guard, coarse, shortlist, rerank, selection recorded on each paper |
 | `stages/structured.py` | Shared model-call loop: parse, schema, rules, retry with errors, quarantine (D18) |

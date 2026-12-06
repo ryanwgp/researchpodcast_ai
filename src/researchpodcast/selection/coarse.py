@@ -119,7 +119,7 @@ def build_shortlist(papers: list[dict], labels: dict[str, dict], *, on: date, re
     Papers with alignment 0 or older than the recency window are left out. In an exploration week
     up to `reserve_possible` places are kept for the best-scoring 'possible' papers, because the
     exploration pick must come from them (D15). Each entry is the paper_metadata plus coarse_label,
-    coarse_reason, alignment, age_days, score and source (weekly or backlog).
+    coarse_reason, alignment, age_days, score and origin (weekly or backlog).
     """
     entries = []
     for p in papers:
@@ -132,7 +132,7 @@ def build_shortlist(papers: list[dict], labels: dict[str, dict], *, on: date, re
             continue
         entries.append({**p, "coarse_label": lab["label"], "coarse_reason": lab["reason"], "alignment": lab["alignment"],
                         "age_days": age, "score": s,
-                        "source": "backlog" if p.get("intake") == "backlog_harvest" else "weekly"})
+                        "origin": "backlog" if p.get("intake") == "backlog_harvest" else "weekly"})
     entries.sort(key=rank_key)
     reserved = []
     if exploration_week:
