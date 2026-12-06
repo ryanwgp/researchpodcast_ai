@@ -1,5 +1,4 @@
-# DRAFT: description edited by Ryan (2026-12-04); remaining fields rewritten by Claude to follow it.
-# Ryan to review keywords and supply examples.
+# DRAFT 0.2 (2026-12-06): description by Ryan (2026-12-04); keywords and signals revised from his marks on 12 papers (DECISIONS D27).
 tranche: brain
 name: Brain and consciousness
 rank: 3
@@ -24,47 +23,77 @@ description: >
 keywords:
   high:
     - theories of consciousness and empirical tests of them (including adversarial collaborations between theories)
+    - consciousness, valence and experience in brains and in AI systems
     - neural correlates of consciousness
-    - predictive processing, predictive coding and the free energy principle
-    - links between brain computation and AI models
+    - predictive processing, predictive coding, predictive cognitive maps and the free energy principle
+    - links between brain computation and AI models, in either direction (including brain methods applied to AI)
+    - how large-scale brain networks interact (an edge of current understanding)
     - physics-based theories of brain function and consciousness (statistical mechanics, information theory, thermodynamics, dynamical systems)
   medium:
-    - criticality, phase transitions and complexity measures in neural dynamics
+    - recurring patterns and dynamics in human brain networks
+    - theory of neural dynamics (mean-field theory, chaos, criticality, phase transitions)
+    - fundamental mechanisms of learning and plasticity, including single neurons, as parts of a complex system
+    - limits of neural measurement and how they shape conclusions
     - information-theoretic measures of consciousness (integrated information, perturbational complexity)
     - quantum proposals for brain function or consciousness, when they make testable predictions or report experiments
     - physics of neural measurement (new imaging and recording methods, such as MEG, optically pumped magnetometers, ultrasound, novel MRI)
-    - memory, learning and plasticity mechanisms
     - perception and attention
-    - large-scale brain dynamics and neural recordings in humans
   low:
-    - biophysics of single neurons, synapses or circuits, when tied to a cognitive question
     - statistical physics of artificial neural networks, when it makes a claim about brains
 
-negative_signals:
-  - Animal or cell results framed as conclusions about humans
-  - Theory presented as a finding
-  - Very small samples with broad claims
-  - Physics analogies presented as mechanisms (the brain "is" critical, a quantum computer, a thermodynamic engine) without measurements that test it
-  - Quantum consciousness claims with no testable prediction and no experiment
-  - Simulations of idealised networks presented as findings about real brains
-  - Complexity or entropy measures relabelled as "consciousness" without validation against known conscious and unconscious states
+negative_signals:   # topical and significance signals only; quality is judged by the reader checklist (D26)
+  - Animal-only studies (removed from scope in D27 to narrow it)
+  - Studies that interpret something already roughly known, without a new mechanism or theory
+  - Moral or ethical reflection (for example AI welfare) without new physical or theoretical understanding
+  - Clinical or disease-focused studies (belongs to biology and health tranche, later)
+  - Niche, narrowly targeted studies that don't indicate real progress
   - Statistical physics of artificial networks with no claim about brains (belongs to ML or physics)
   - Instrument or hardware papers with no neuroscience question (belongs to engineering tranche, later)
-  - Clinical or disease-focused studies (belongs to biology and health tranche, later)
 
-examples:
-  wanted: []      # TODO(Ryan): 3 to 5 real papers, ideally including one physics-led paper
-  not_wanted: []  # TODO(Ryan): 3 to 5 real papers
+examples:   # topical examples only (D26); all checked against the q-bio.NC listing of 2026-12-06
+  wanted:
+    - id: "arXiv:2612.06262"
+      title: "Grounding consciousness, valence, and pain in the representational dynamics of neural and artificial systems"
+      reason: "Straight alignment with my stated interest"
+    - id: "arXiv:2611.39115"
+      title: "Minimum Energy Principle for Dynamic Brain Network Interactions"
+      reason: "Brain networks at scale are not well understood; an edge of current understanding"
+    - id: "arXiv:2611.40171"
+      title: "Reproducible Recurrent Patterns in Resting-State Brain Networks"
+      reason: "Large-scale human brain dynamics"
+    - id: "arXiv:2612.00566"
+      title: "Identifying direction and temporal weighting in predictive cognitive maps"
+      reason: "Very much in line with my interests"
+    - id: "arXiv:2611.40116"
+      title: "Absent from the Brain or Absent from the Recording? How Neural Sampling and Noise Shape Reverse Predictivity"
+      reason: "Topically of interest"
+    - id: "arXiv:2611.38535"
+      title: "Transformer Connectomics: Structural and Functional Connectivity as a Network-Level Lens on Attention Heads"
+      reason: "Crossover of cognition and AI"
+    - id: "arXiv:2611.35812"
+      title: "Speed-driven plasticity tunes chaotic fluctuations: dynamical mean-field theory and generalized Schrodinger equation"
+      reason: "Technical but on topic, and a chance to learn a new theory"
+    - id: "arXiv:2612.04176"
+      title: "How the shape of the STDP window lets one neuron learn repeating spike patterns"
+      reason: "Fundamental understanding of a complex system"
+  not_wanted:
+    - id: "arXiv:2611.35539"
+      title: "Functional Selves and AI Welfare: Multiple Realization, Content Similarity, and Moral Considerability"
+      reason: "Moral reflection, not new physical or theoretical understanding"
+    - id: "arXiv:2611.38947"
+      title: "Curved geometry of collective neural activity across the mouse brain"
+      reason: "Niche and narrowly targeted; animal-only"
+    - id: "arXiv:2612.02908"
+      title: "Illusory-motion signals emerge in a connectome-constrained model of the fly visual system trained on optic flow"
+      reason: "Interprets something we already roughly know"
+    - id: "arXiv:2612.03116"
+      title: "Cyclic Brain Network Gradients in Epilepsy"
+      reason: "Interesting, but a clinical application more topical to a practitioner"
 
-quality_bar: >
-  Empirical papers state what was measured, in which organism or population,
-  with what sample size, and keep their conclusions within that. Bonus for human
-  data, pre-registration or replication. Theoretical and physics-based papers
-  must either connect to neural or behavioural data or make a prediction that
-  could be tested with current or near-term methods; a formalism with neither
-  does not clear the bar. Measurement-method papers must demonstrate the method
-  on real neural data. The slot stays empty in a week with no paper clearing
-  this bar.
+significance_bar: >   # was quality_bar; topical significance only (D26). The empirical and theory requirements moved to the reader's brain checklist.
+  The paper adds new understanding of brain, mind or consciousness, or of how
+  they relate to physics or AI, at a scale or depth that could indicate real
+  progress. The slot stays empty in a week with no such paper.
 
 selection:
   mode: pure_relevance   # single-paper explainer (handover section 6)

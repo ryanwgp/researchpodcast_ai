@@ -301,7 +301,7 @@ Everything the listener reads, requests, rates or is told about comes through th
 
 **ML selection mode C:** each week, prefer "anchor plus context" (the most relevant paper, plus one that supports or extends it and one that competes with or challenges it, all genuinely addressing the same problem). If no strong connected set exists, fall back to pure relevance and let synthesis report honestly, often "no shared theme". The episode states on air which mode was used and why the papers were chosen. Synthesis compares; it does not find trends (D6).
 
-**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar, selection rules), merged at run time with watched topics from DynamoDB (D11).
+**Profile format:** one version-controlled YAML file per tranche in `/profiles` (description in Ryan's words, weighted keywords as labels, negative signals, 3 to 5 wanted and not-wanted example papers, quality bar (renamed significance bar in D26), selection rules), merged at run time with watched topics from DynamoDB (D11).
 
 **Two-stage selection:**
 1. Haiku 5.5 coarse pass over every abstract (batched): `strong` / `possible` / `no` with a one-line reason.
@@ -494,6 +494,68 @@ If everything succeeds on Sunday morning the episode publishes then; the retry p
 **Reasoning:** Ryan wants one self-contained product. The feed is already on the phone and already notifies on new items, so it covers the gap until the app exists without adding a channel.
 
 **Trade-off accepted:** before the app, a run that fails so badly it cannot publish even a notice (for example the feed upload itself fails) is silent until Monday morning. A CloudWatch alarm on that case emails the account owner under the P3 exemption.
+
+---
+
+## D25. Calibration gate: automated tests first, hand test set during the first four weeks
+
+**Status:** Decided (2026-12-06), option B.
+
+**Gate before the first episode:** the three tests that need none of Ryan's time must pass.
+
+| Test | Pass mark |
+|---|---|
+| Critic catches planted errors: 10 syntheses with one deliberate flaw each (false trend, inflated support level, hidden conflict) plus 5 clean ones | Catches at least 9 of 10 flaws and approves at least 3 of 5 clean ones |
+| Known-flawed papers: about 10 retracted or PubPeer-criticised papers whose flaw shows in the paper itself | Reader flags the flaw, or downgrades the affected claim, in at least 7 of 10 |
+| Stability: reader run twice on 5 papers | Same rating on at least 80% of claims |
+
+**Measured during the first four weeks:**
+
+| Test | Pass mark |
+|---|---|
+| Ryan's hand test set: papers he rates before seeing the reader's notes | Matches him or is one rating step away on at least 80% of claims, and never rates as supported a claim he rated overclaimed |
+| OpenReview: about 30 ICLR papers | Reader finds at least half the evidence weaknesses the reviewers name (named weaknesses, not scores: acceptance reflects novelty as much as evidence) |
+
+During the calibration period each episode says on air that ratings are still being calibrated.
+
+**Open:** size and tranche mix of the hand test set (handover suggests 10 to 15; 5 ML papers is enough to start).
+
+**Reasoning:** the automated tests protect against the worst failure, trusting unchecked ratings, without waiting on Ryan's reading time; the hand set and OpenReview still run, with the on-air caveat covering the gap.
+
+**Trade-off accepted:** the first four episodes are heard before human agreement is measured.
+
+---
+
+## D26. Selection judges topic; quality is audited by fixed, versioned field checklists
+
+**Status:** Decided (2026-12-06). Stated by Ryan.
+
+**Requirement (Ryan):** interest profiles and the relevance stages judge topic and significance only. Quality is judged by a structured, auditable framework based on each field's established standards, so that the judgment parameters (not the individual judgments) stay fixed over time.
+
+**Choice:**
+- **Profiles:** example papers are marked on topic only. `negative_signals` hold topical and significance signals only. `quality_bar` is renamed `significance_bar` and states topical significance (scale, breadth, sign of real progress). Quality signals previously in the profiles (small samples with broad claims, animal results framed as human, physics analogy as mechanism, benchmark-only capability claims, missing code or ablations) already exist as items in the reader's field checklists and are judged only there.
+- **Reader checklists are the audit framework.** Each field module (`prompts/reader/modules/`) is a fixed checklist adapted from established standards (ML: NeurIPS paper checklist and REFORMS; physics and brain: the field checks in each module). For every item that bears on a claim, the reader answers against the checklist with a quote from the paper as evidence (paper_note schema).
+- **Parameters stay fixed:** checklist items, rating scale and pass marks change only by pull request that bumps the module's `prompt_version`, and a changed module must pass the D25 automated tests before it is used. Every note records the module version, so ratings can be traced to the parameters that produced them. Listener feedback never edits a checklist; trust ratings go to the calibration log (D15).
+- **Slot gate moves after the reader:** the rerank no longer guesses quality from the abstract. A paper that fails the reader's checklist is treated like any persistent failure (D23): the slot is refilled once from the ranked list, or left empty.
+
+**To implement (next):** `prompts/relevance/rerank.md` and `schemas/rerank.schema.json` still use a per-paper `quality_bar` field and the `below_quality_bar` reason; change them to `significance` and `below_significance_bar`, and update `tests/test_schemas.py`.
+
+**Reasoning:** an LLM asked "is this good?" drifts with prompt wording and model versions; a versioned checklist with quoted evidence can be audited and recalibrated. Keeping topic and quality apart mirrors D15's split between interest and trust.
+
+**Trade-off accepted:** the reader runs on some papers that then fail the checklist, at about $0.20 each.
+
+---
+
+## D27. Profile scope revised from Ryan's example papers
+
+**Status:** Decided (2026-12-06). ML scope follows Claude's recommended option (widen) pending Ryan's explicit pick; physics and brain from Ryan's marks on 24 papers.
+
+- **ML** widened from architectures only to AI from architectures to agents and applied practice: recursive self-improvement (major but not the only interest), agents that adapt to changed rules, spec-driven development and correctness of AI-generated code, AI designed for real-world decisions. Architecture topics stay, mostly at medium weight. `cs.SE` added behind a keyword guard. Removed the negative signals that rejected applied work ("existing model applied unchanged", "prompting without architectural insight").
+- **Physics** weighs theory and application equally (to refine in early testing) and widens to particle physics, gravitational waves, dark matter and dark energy, stellar physics and cosmology, quantum computing (housed here), and quantum effects in materials and chips. Sources add `hep-ph`, `hep-ex`, `astro-ph.CO`, `astro-ph.HE`, `astro-ph.SR`, `physics.app-ph`.
+- **Brain:** animal-only studies removed from scope; AI consciousness stays in this tranche; moral or ethical reflection without new understanding is out; brain-network interaction at scale and theory of neural dynamics move up.
+- **General significance signal (all tranches):** skip small-scale or narrowly targeted studies that don't indicate real progress or contribute to a breakthrough area or application, and case studies whose result is predictable.
+
+**Trade-off accepted:** the wider physics sources raise coarse-filter volume (astro-ph and cond-mat are large); Haiku batch cost rises by cents a week, to be checked in the first runs.
 
 ---
 
