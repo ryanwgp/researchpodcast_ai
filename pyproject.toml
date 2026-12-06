@@ -7,6 +7,7 @@ dependencies = [
     "jsonschema>=4.23",
     "referencing>=0.35",
     "pyyaml>=6.0",
+    "anthropic>=2.17.0",
 ]
 
 [dependency-groups]

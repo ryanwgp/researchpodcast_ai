@@ -13,8 +13,20 @@ def test_model_ids_come_from_config():
 def test_cost_uses_batch_discount():
     cfg = ModelConfig()
     r = ModelResponse("x", input_tokens=1_000_000, output_tokens=1_000_000)
-    assert cfg.cost_usd(cfg.stage("relevance_coarse"), r) == pytest.approx((0.10 + 0.50) * 0.5)
+    assert cfg.cost_usd(cfg.stage("relevance_coarse"), r, batched=True) == pytest.approx((0.10 + 0.50) * 0.5)
+    assert cfg.cost_usd(cfg.stage("relevance_coarse"), r) == pytest.approx(0.60)  # retries are not batched
     assert cfg.cost_usd(cfg.stage("relevance_rerank"), r) == pytest.approx(12.0)
+
+
+def test_cost_counts_cache_writes_and_reads():
+    cfg = ModelConfig()
+    r = ModelResponse("x", input_tokens=0, output_tokens=0, cache_write_tokens=1_000_000, cache_read_tokens=1_000_000)
+    assert cfg.cost_usd(cfg.stage("relevance_rerank"), r) == pytest.approx(2.0 * 1.25 + 2.0 * 0.1)
+
+
+def test_effort_from_config():
+    cfg = ModelConfig()
+    assert cfg.stage("relevance_coarse").effort == "low" and cfg.stage("relevance_rerank").effort == "medium"
 
 
 def test_cost_tracker_stops_at_ceiling():

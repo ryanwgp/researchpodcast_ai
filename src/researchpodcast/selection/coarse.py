@@ -10,7 +10,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date
 
-from ..models import CostTracker, ModelClient, ModelConfig
+from ..models import CostTracker, ModelClient, ModelConfig, ModelResponse
 from ..profiles import Profile
 from ..quarantine import QuarantineSink
 from ..schemas import SCHEMA_VERSION, schema_errors
@@ -82,17 +82,36 @@ def run_coarse(papers: list[dict], profile: Profile, *, client: ModelClient, con
     if not papers:
         return out
     system, version = build_system_prompt(profile, watched_topics or [])
+    batches = []
     for n, start in enumerate(range(0, len(papers), batch_size), 1):
         batch = papers[start:start + batch_size]
+        batches.append((f"{run_id}-{profile.tranche}-{n:03d}", batch, batch_user_message(batch)))
+
+    # D8: first attempts go through the Message Batches API (half price) when the client supports it.
+    # Retries after a failed check are sent one by one at the normal price; they should be rare.
+    first: dict[str, ModelResponse | None] = {}
+    stage = config.stage("relevance_coarse")
+    if stage.batch_api and hasattr(client, "complete_many"):
+        cost.check()
+        first = client.complete_many([
+            {"custom_id": bid, "model": stage.model, "system": system, "max_tokens": stage.max_tokens,
+             "effort": stage.effort, "messages": [{"role": "user", "content": user}]}
+            for bid, _, user in batches])
+        for resp in first.values():
+            if resp is not None:
+                spent = config.cost_usd(stage, resp, batched=True)
+                cost.add(spent)
+                out.cost_usd += spent
+
+    for batch_id, batch, user in batches:
         ids = [p["paper_id"] for p in batch]
-        batch_id = f"{run_id}-{profile.tranche}-{n:03d}"
         res = run_structured(
             client=client, config=config, stage_key="relevance_coarse", system=system,
-            user=batch_user_message(batch), schema_name="relevance_coarse.schema.json",
+            user=user, schema_name="relevance_coarse.schema.json",
             code_fields={"schema_version": SCHEMA_VERSION, "tranche": profile.tranche, "batch_id": batch_id},
             provenance_stage="relevance_filter", prompt_version=version,
             rules=lambda d, ids=ids: v13_coarse_coverage(d, ids), quarantine=quarantine, cost=cost, run_id=run_id,
-            transform=_derive_labels,
+            transform=_derive_labels, first_response=first.get(batch_id),
         )
         out.cost_usd += res.cost_usd
         doc = res.doc
