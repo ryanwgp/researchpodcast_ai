@@ -10,7 +10,7 @@ from researchpodcast.selection.rerank import is_exploration_week, record_selecti
 
 def _shortlist(n, label="strong"):
     return [{"paper_id": f"arxiv:2612.{i:05d}", "title": f"T{i}", "abstract": f"A{i}", "categories": ["cs.LG"],
-             "published": "2026-12-01T00:00:00Z", "source": "weekly", "age_days": 5, "alignment": 4, "score": 3.9863,
+             "published": "2026-12-01T00:00:00Z", "origin": "weekly", "age_days": 5, "alignment": 4, "score": 3.9863,
              "coarse_label": label, "coarse_reason": "r"} for i in range(n)]
 
 
@@ -43,7 +43,7 @@ def test_valid_selection(ml_profile, model_config, quarantine):
     assert "Slot count: 3" in system and "Exploration week: no" in system
     sent = json.loads(model.calls[0]["messages"][0]["content"])["shortlist"]
     assert sent[0]["coarse_label"] == "strong" and sent[0]["previously_covered"] is False
-    assert (sent[0]["alignment"], sent[0]["score"], sent[0]["source"], sent[0]["submitted"]) == (4, 3.9863, "weekly", "2026-12-01")
+    assert (sent[0]["alignment"], sent[0]["score"], sent[0]["origin"], sent[0]["submitted"]) == (4, 3.9863, "weekly", "2026-12-01")
 
 
 def test_too_many_selected_is_retried(ml_profile, model_config, quarantine):

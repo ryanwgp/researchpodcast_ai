@@ -143,14 +143,15 @@ def test_shortlist_orders_by_alignment_times_recency():
     sl = build_shortlist(papers, labels, on=DAY)
     assert [(e["paper_id"], e["score"]) for e in sl] == [
         ("arxiv:mid4", 3.5055), ("arxiv:old4", 3.0), ("arxiv:new3", 3.0), ("arxiv:new2", 1.9945)]
-    assert sl[0]["age_days"] == 45 and sl[0]["alignment"] == 4 and sl[0]["source"] == "weekly"
+    assert sl[0]["age_days"] == 45 and sl[0]["alignment"] == 4 and sl[0]["origin"] == "weekly"
+    assert all(e["source"] == "arxiv" for e in sl if "source" in e)  # paper_metadata.source is not overwritten
 
 
 def test_shortlist_capped_and_marks_backlog():
     papers = [{**p, "intake": "backlog_harvest"} for p in _papers(30)]
     labels = _labels({p["paper_id"]: 4 for p in papers})
     sl = build_shortlist(papers, labels, on=DAY, size=12)
-    assert len(sl) == 12 and {e["source"] for e in sl} == {"backlog"}
+    assert len(sl) == 12 and {e["origin"] for e in sl} == {"backlog"}
 
 
 def test_shortlist_keeps_room_for_possible_in_exploration_week():
