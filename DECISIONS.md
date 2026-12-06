@@ -474,7 +474,7 @@ If everything succeeds on Sunday morning the episode publishes then; the retry p
 - **Persistent failures** (note quarantined after 3 attempts, critic excludes all content) are not retried with the same paper. A single-paper slot (physics, brain) is refilled once from the rerank's ranked list if the next paper plausibly clears the significance bar (D26); otherwise the slot is empty. In ML, if a context paper fails the synthesis runs on the remaining papers (minimum two); if the anchor fails, selection falls back to pure relevance. Any substitution is disclosed on air.
 - At the cut-off, the episode publishes with the segments that passed. The script includes one plain spoken line for each missing segment ("the brain paper didn't get through review this week"), with the reason in the show notes.
 - If no content segment passed, no episode is published; the listener is told through the product (D24).
-- Retry passes count toward the run's cost ceiling (open question, to be decided next).
+- Retry passes count toward the run's cost ceiling (D30).
 
 **Reasoning:** Monday 08:00 leaves almost a full day of slack after a Sunday morning run, so waiting out transient outages costs nothing, while persistent failures should not hold the episode. Treating a failed segment like an empty slot reuses rules that already exist (D5, D14) and keeps the product honest about gaps.
 
@@ -526,7 +526,7 @@ If everything succeeds on Sunday morning the episode publishes then; the retry p
 
 During the calibration period each episode says on air that ratings are still being calibrated.
 
-**Open:** size and tranche mix of the hand test set (handover suggests 10 to 15; 5 ML papers is enough to start).
+**Hand test set size (Ryan, 2026-12-06):** 5 to 8 papers per tranche to start (ML, physics, brain), in line with P4. Weighting and selection are refined through real use and demo feedback (UAT), not by enlarging the set up front.
 
 **Reasoning:** the automated tests protect against the worst failure, trusting unchecked ratings, without waiting on Ryan's reading time; the hand set and OpenReview still run, with the on-air caveat covering the gap.
 
@@ -556,7 +556,7 @@ During the calibration period each episode says on air that ratings are still be
 
 ## D27. Profile scope revised from Ryan's example papers
 
-**Status:** Decided (2026-12-06). ML scope follows Claude's recommended option (widen) pending Ryan's explicit pick; physics and brain from Ryan's marks on 24 papers.
+**Status:** Decided (2026-12-06) for physics and brain, from Ryan's marks on 24 papers. **ML scope: Open, needs end-user input.** Ryan chose to start with the widened ML tranche, and to revisit it specifically from UAT and listening (alternatives kept: a separate fourth tranche for applied and agentic AI, or applied and agentic only).
 
 - **ML** widened from architectures only to AI from architectures to agents and applied practice: recursive self-improvement (major but not the only interest), agents that adapt to changed rules, spec-driven development and correctness of AI-generated code, AI designed for real-world decisions. Architecture topics stay, mostly at medium weight. `cs.SE` added behind a keyword guard. Removed the negative signals that rejected applied work ("existing model applied unchanged", "prompting without architectural insight").
 - **Physics** weighs theory and application equally (to refine in early testing) and widens to particle physics, gravitational waves, dark matter and dark energy, stellar physics and cosmology, quantum computing (housed here), and quantum effects in materials and chips. Sources add `hep-ph`, `hep-ex`, `astro-ph.CO`, `astro-ph.HE`, `astro-ph.SR`, `physics.app-ph`.
@@ -610,6 +610,26 @@ During the calibration period each episode says on air that ratings are still be
 **Reasoning:** Ryan's time is the bottleneck in calibration. A bounded, held-out, PR-gated loop speeds iteration without letting the system grade its own homework or move its own goalposts.
 
 **Trade-off accepted:** extra model cost during development (to be capped by the cost ceiling, still open), and the risk that a stronger assessor shares blind spots with the reader, which Ryan's manual review covers.
+
+---
+
+## D30. Cost ceiling: MVP under $8 per weekly run
+
+**Status:** Decided (2026-12-06). Ceiling stated by Ryan; enforcement details proposed by Claude.
+
+**Requirement (Ryan):** start cheap, under $8 per weekly run and lower if possible, to find out whether the product is worth adopting. Spending scales later only with his own demand and with new features.
+
+**Choice:**
+- **Weekly run ceiling: $8**, including both retry passes (D23). Target is well below it: the D8 estimate is $4 to 5 for model calls, and Kokoro TTS (D12) adds nothing per episode.
+- **When a run reaches the ceiling:** no new model calls start; the run publishes the segments that already passed, and the show notes say the cost cap was reached (D23, D24).
+- **Deep dives:** $3 each, separate from the weekly run.
+- **Monthly AWS budget: $60**, with an AWS Budgets email at 80% to the account owner (P3 exemption).
+- **Development spend** (calibration, the D29 improvement loop) has its own cap per session, set when that work starts, so tuning never draws on the weekly run's budget.
+- Every stage run records `cost_usd` (D21), so the ceiling is checked in code before each model call.
+
+**Watch:** the wider physics sources (D27) add papers to the coarse pass. Batch pricing keeps this to cents, to be confirmed in the first runs. Model prices are re-checked before build (D8).
+
+**Trade-off accepted:** an expensive week can lose a segment to the cap rather than overspend.
 
 ---
 
