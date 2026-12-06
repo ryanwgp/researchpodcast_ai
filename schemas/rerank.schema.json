@@ -20,18 +20,18 @@
       "type": "boolean", "default": false
     },
     "selected": {
-      "description": "Papers that fill slots, at most the tranche's slot count (code checks, rule V14). May be empty when nothing clears the quality bar.",
+      "description": "Papers that fill slots, at most the tranche's slot count (code checks, rule V14). May be empty when nothing clears the significance bar.",
       "type": "array",
       "maxItems": 3,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["paper_id", "role", "rationale", "quality_bar"],
+        "required": ["paper_id", "role", "rationale", "significance"],
         "properties": {
           "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
           "role": {"$ref": "common.schema.json#/$defs/paper_role"},
           "rationale": {"type": "string", "maxLength": 600, "description": "Listener-facing: why this paper, in plain words. Used in show notes."},
-          "quality_bar": {"type": "string", "maxLength": 300, "description": "How the abstract suggests it clears the profile's quality bar, or what the reader must confirm."}
+          "significance": {"type": "string", "maxLength": 300, "description": "How the paper clears the profile's significance bar (topic and significance only; quality is judged by the reader checklist, D26)."}
         }
       }
     },
@@ -62,7 +62,7 @@
         "required": ["paper_id", "reason", "note"],
         "properties": {
           "paper_id": {"$ref": "common.schema.json#/$defs/paper_id"},
-          "reason": {"type": "string", "enum": ["belongs_to_other_tranche", "negative_signal", "below_quality_bar", "duplicate_or_superseded", "previously_covered"]},
+          "reason": {"type": "string", "enum": ["belongs_to_other_tranche", "negative_signal", "below_significance_bar", "duplicate_or_superseded", "previously_covered"]},
           "other_tranche": {"$ref": "common.schema.json#/$defs/tranche"},
           "note": {"type": "string", "maxLength": 200}
         },

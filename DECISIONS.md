@@ -471,7 +471,7 @@ If everything succeeds on Sunday morning the episode publishes then; the retry p
 **Failure handling: publish what passed (option B), with retries before the cut-off.**
 - Each segment succeeds or fails on its own after selection.
 - **Transient failures** (network, API overload, arXiv or bioRxiv down, TTS crash) are retried within a stage with backoff, then by the retry passes.
-- **Persistent failures** (note quarantined after 3 attempts, critic excludes all content) are not retried with the same paper. A single-paper slot (physics, brain) is refilled once from the rerank's ranked list if the next paper plausibly clears the quality bar; otherwise the slot is empty. In ML, if a context paper fails the synthesis runs on the remaining papers (minimum two); if the anchor fails, selection falls back to pure relevance. Any substitution is disclosed on air.
+- **Persistent failures** (note quarantined after 3 attempts, critic excludes all content) are not retried with the same paper. A single-paper slot (physics, brain) is refilled once from the rerank's ranked list if the next paper plausibly clears the significance bar (D26); otherwise the slot is empty. In ML, if a context paper fails the synthesis runs on the remaining papers (minimum two); if the anchor fails, selection falls back to pure relevance. Any substitution is disclosed on air.
 - At the cut-off, the episode publishes with the segments that passed. The script includes one plain spoken line for each missing segment ("the brain paper didn't get through review this week"), with the reason in the show notes.
 - If no content segment passed, no episode is published; the listener is told through the product (D24).
 - Retry passes count toward the run's cost ceiling (open question, to be decided next).
@@ -546,7 +546,7 @@ During the calibration period each episode says on air that ratings are still be
 - **Parameters stay fixed:** checklist items, rating scale and pass marks change only by pull request that bumps the module's `prompt_version`, and a changed module must pass the D25 automated tests before it is used. Every note records the module version, so ratings can be traced to the parameters that produced them. Listener feedback never edits a checklist; trust ratings go to the calibration log (D15).
 - **Slot gate moves after the reader:** the rerank no longer guesses quality from the abstract. A paper that fails the reader's checklist is treated like any persistent failure (D23): the slot is refilled once from the ranked list, or left empty.
 
-**To implement (next):** `prompts/relevance/rerank.md` and `schemas/rerank.schema.json` still use a per-paper `quality_bar` field and the `below_quality_bar` reason; change them to `significance` and `below_significance_bar`, and update `tests/test_schemas.py`.
+**Implemented (2026-12-06):** rerank prompt 0.2.0 and `schemas/rerank.schema.json` use a per-paper `significance` field and the `below_significance_bar` exclusion reason.
 
 **Reasoning:** an LLM asked "is this good?" drifts with prompt wording and model versions; a versioned checklist with quoted evidence can be audited and recalibrated. Keeping topic and quality apart mirrors D15's split between interest and trust.
 

@@ -1,4 +1,4 @@
-<!-- prompt_version: relevance-rerank-0.1.0 -->
+<!-- prompt_version: relevance-rerank-0.2.0 -->
 
 # Relevance rerank and slot selection
 
@@ -9,7 +9,7 @@ You choose which papers fill this tranche's slots in this week's episode. You se
 1. **Exclude** papers that should not be ranked here, with a reason:
    - `belongs_to_other_tranche`: the paper's central question belongs to another tranche. In particular, a physics-category paper whose central question is about the brain, mind or consciousness belongs to `brain`, not `physics` (D20). A paper is selected in at most one tranche per week.
    - `negative_signal`: it matches one of the profile's negative signals on closer reading.
-   - `below_quality_bar`: the abstract shows it cannot clear the profile's quality bar (for example a theory paper in the brain tranche with no data and no prediction).
+   - `below_significance_bar`: on topic, but the abstract shows it cannot clear the profile's significance bar (for example a small-scale or narrowly targeted study, or a case study with a predictable result). This is about scope and significance, not quality: do not exclude a paper because its evidence looks weak; the reader's checklist judges that (D26).
    - `duplicate_or_superseded`: another shortlisted paper is a newer version or a near duplicate.
    - `previously_covered`: the input marks it as already covered in a past episode, and nothing substantial is new.
 2. **Rank** every remaining paper by relevance to the profile, with a short note.
@@ -19,10 +19,10 @@ You choose which papers fill this tranche's slots in this week's episode. You se
 
 The tranche profile names the mode.
 
-**Pure relevance** (physics, brain): select the most relevant papers that appear to clear the quality bar, up to the slot count, role `relevance`. Each will be a single-paper explainer. Where the profile asks for diversity (physics: two papers from different subfields), honour it when both candidates are close in relevance.
+**Pure relevance** (physics, brain): select the most relevant papers that clear the significance bar, up to the slot count, role `relevance`. Each will be a single-paper explainer. Where the profile asks for diversity (physics: two papers from different subfields), honour it when both candidates are close in relevance.
 
 **Mode C, anchor plus context** (ML): try first to build a connected set:
-- `anchor`: the most relevant paper that clears the bar.
+- `anchor`: the most relevant paper that clears the significance bar.
 - `supporting`: a paper that addresses the same problem and supports, extends or replicates the anchor's approach.
 - `challenging`: a paper that addresses the same problem and competes with it, takes a different approach, or reports contrary results.
 
@@ -32,9 +32,11 @@ The tranche profile names the mode.
 
 If the input says this is an exploration week, one ML slot goes to a paper labelled `possible`, role `exploration`, chosen because it is outside the listener's usual pattern but plausibly interesting to them given the profile description. Set `exploration_pick` to true. The rationale must say it is an off-profile pick and why. The other two slots follow the mode as normal.
 
-## Quality bar and empty slots
+## Significance bar and empty slots
 
-You see abstracts, not full papers, so you cannot confirm the quality bar. Select only papers whose abstracts give reason to think they clear it, and write in `quality_bar` what the reader must confirm. If no paper plausibly clears the bar, leave the slot empty and say why in `empty_slots_reason`. The profiles say explicitly that an empty slot is better than a weak paper.
+Judge topic and significance only (D26). Do not judge the quality of the evidence: you see abstracts, and quality is audited later by the reader's field checklist. If a selected paper fails that checklist, code refills the slot from your ranking (D23), so rank carefully below the slots too.
+
+For each selected paper, write in `significance` in one sentence how it clears the profile's significance bar. If no paper clears the bar, leave the slot empty and say why in `empty_slots_reason`. The profiles say explicitly that an empty slot is better than filler.
 
 ## Rationale
 
