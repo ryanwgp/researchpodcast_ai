@@ -753,5 +753,27 @@ The SQLite file holds only the paper pool, which has a single writer. Rule of th
 **Trade-off accepted:** a single writer, so runs take a lock. A downloaded copy is a snapshot, as fresh as its download.
 ---
 
+## D33. Guards against hung jobs and endless loops
+
+**Status:** Decided (2026-12-06, Ryan), from a risk audit of the design.
+
+**Already in place (kept):** model output validation retries at most 3 times, then quarantines (D18). The critic loop is capped at 2 rounds. arXiv calls retry 4 times with backoff. A batch waits at most 6 hours, then the items run one by one. Retry passes run on a fixed schedule, with a Monday 05:00 cut-off (D23). The $8 run and $3 deep-dive cost ceilings are checked before every model call (D30). The D29 improvement loop has fixed rounds and a fixed cost, and runs in development only.
+
+**Added:**
+- **Wall-clock limit per task:** ECS has no maximum runtime, so the CLI enforces one: 3 hours for the weekly run and 45 minutes for a deep dive. At the limit, the task records `failed` with the reason and exits. Completed stages stay resumable (D7).
+- **Heartbeat:** a running task updates `heartbeat_at` on its episode row every 5 minutes. A heartbeat older than 15 minutes means the task is dead. Retry passes and the cut-off treat it as failed and resume from the last completed stage. A retry pass skips a run whose heartbeat is fresh, so it never overlaps a slow main run.
+- **Task-stopped rule:** an EventBridge rule on ECS "task stopped" events marks the episode or request `failed` if it is still in a running state, and raises the CloudWatch alarm (D24, P3 exemption).
+- **Agent tool loops:** the reader's tool loop (D7) stops after 8 tool turns, and each paper has a token cap. Hitting either means the note is quarantined, not retried in a loop.
+- **HTTP timeouts:** every outbound call (arXiv, Anthropic, S3) has a request timeout, so a silent connection can't hang a stage.
+- **Single writer on `pool.sqlite`:** the run takes a lock object in S3 with a lease (written only if it doesn't exist, with an expiry time). It uploads the pool only if the file is unchanged since download (ETag check), and releases the lock at the end. An expired lease can be taken over by the next run.
+- **Idempotent starts:** the episode row is created only if it doesn't already exist, so a scheduler firing twice starts one run.
+- **Abandoned requests:** the weekly run marks requests still in `awaiting_selection` after 7 days as `expired`, matching the candidates' TTL.
+
+**Not adopted for the MVP:** an AWS Budgets action that stops tasks at the monthly limit. The per-run ceilings and the budget email are enough at this scale. Revisit if a run ever overspends.
+
+**Where status is visible:** DynamoDB console item explorer (episode, `RUN#`, `QUAR#` and request items), ECS console (task state and stop reason), CloudWatch Logs and alarms, and later the app (D24).
+
+---
+
 ## Open
 
