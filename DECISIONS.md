@@ -775,19 +775,20 @@ The SQLite file holds only the paper pool, which has a single writer. Rule of th
 
 ---
 
-## D34. Monthly incremental rescore of the paper pool
+## D34. Scheduled incremental rescore of the paper pool
 
-**Status:** Decided (2026-12-06, Ryan).
+**Status:** Decided (2026-12-06, Ryan). The interval is **open**, to be tuned during testing and UAT.
 
-**Choice:** a scheduled job runs once a month, in the same cycle as the monthly profile proposal (D15). It rescores only the delta: pool rows whose `profile_version` or `prompt_version` differs from the current one, or whose score is missing. Rows that are already current are not touched.
+**Choice:** a scheduled job rescores only the delta: pool rows whose `profile_version` or `prompt_version` differs from the current one, or whose score is missing. Rows that are already current are not touched.
 - Selection: `SELECT ... FROM pool WHERE profile_version <> :current_profile OR prompt_version <> :current_prompt OR alignment IS NULL`, the same idea as an incremental (delta) load.
 - If nothing changed, it makes no model calls and costs $0. After a profile change, cost is about $1 to $2 through the Batch API, with its own $3 cap, outside the $8 weekly ceiling (D30).
-- It runs as a `rescore` command, so it can also be triggered by hand when a change should apply sooner.
+- **Interval is a config setting**, `rescore.interval_days` in `config/selection.yaml`, not hard-coded. During testing it is 7, so profile and prompt changes show up in the next week's ranking. The target interval is set from testing: monthly, in the same cycle as the profile proposal (D15), is the leading candidate.
+- **On demand:** the same `rescore` command can be run by hand at any time, for testing or when a change should apply sooner.
 - It is a writer of `pool.sqlite`, so it takes the same lock as the weekly run (D33) and never runs at the same time.
 
 **Rejected:** a full monthly rescore. It would cost $1 to $2 for unchanged answers, and model noise could reshuffle rankings for no reason. Automatic rescore on the next weekly run, which spends on the episode's run. Never rescoring, which leaves up to three months of mixed scores.
 
-**Trade-off accepted:** after a profile change, ranking can use stale scores for up to a month unless rescored by hand. Acceptable within the 91-day window.
+**Trade-off accepted:** after a profile change, ranking can use stale scores for up to one interval unless rescored by hand. Acceptable within the 91-day window.
 
 ---
 
