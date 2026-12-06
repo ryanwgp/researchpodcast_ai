@@ -594,11 +594,11 @@ During the calibration period each episode says on air that ratings are still be
 **What the agents may and may not change (D26):**
 - May change: prompt wording, instructions, worked examples, ordering, model choice per stage (via config).
 - May not change: checklist items, the rating scale, D25 pass marks, the test sets or the held-out split. Those change only by a pull request Ryan reviews.
-- Every accepted change bumps the prompt's `prompt_version` and is proposed as a pull request with the before and after scores. Nothing is merged automatically.
+- Each loop run works on its own branch. Every accepted change is one commit that bumps the prompt's `prompt_version` and records the before and after scores in the commit message. The run ends with one pull request. Nothing is merged automatically.
 
 **Review of every proposed change (Ryan, 2026-12-06):**
-- Every agent-proposed adjustment arrives as a pull request that Ryan reviews and merges himself, with a sample of notes before and after. He also spot-checks papers outside the test set.
-- Before merge, a separate **audit agent** checks each PR for unwanted adjustments. It is independent of the improver and assessor: a fresh session with no access to their reasoning, given only the diff, the fixed checklist, the D25 pass marks and the test-set definitions. It looks for:
+- Agent adjustments are individual commits, not one pull request each. Ryan reviews the run's single pull request before merge, with a sample of notes before and after, and merges it himself. He also spot-checks papers outside the test set.
+- Before merge, a separate **audit agent** checks the pull request for unwanted adjustments, commit by commit as well as the net diff (a drift can be added in one commit and hidden by a later one). It is independent of the improver and assessor: a fresh session with no access to their reasoning, given only the diff, the fixed checklist, the D25 pass marks and the test-set definitions. It looks for:
   - drift in judgment criteria: wording that softens or hardens a checklist item, or changes what counts as supported or overclaimed, without changing the item's text
   - changes to checklist items, the rating scale, pass marks, test sets or the held-out split, which are forbidden here
   - instructions that would help the reader pass the tests without reading better, such as hints about specific test papers
