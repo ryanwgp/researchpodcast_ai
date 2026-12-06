@@ -425,7 +425,7 @@ Get a working end-to-end MVP running and improve it from real use, instead of re
 
 ## D21. DynamoDB: single table, one overloaded GSI
 
-**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`. MVP scope set by D32 (2026-12-06): requests, episode and run status, notes index; the paper pool stays in SQLite.
+**Status:** Decided (2026-12-06, Ryan, after a three-step review of entities, access patterns, and status and write rules), trimmed to the MVP scope set by D32: requests, episode and run status, notes index, ratings, quarantine, watched topics. The paper pool stays in SQLite. Full design: `design/dynamodb.md` 0.2.
 
 - One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
 - On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
