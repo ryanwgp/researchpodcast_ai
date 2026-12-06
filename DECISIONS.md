@@ -425,7 +425,7 @@ Get a working end-to-end MVP running and improve it from real use, instead of re
 
 ## D21. DynamoDB: single table, one overloaded GSI
 
-**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`.
+**Status:** Proposed (2026-12-05), for Ryan's review. Full design: `design/dynamodb.md`. MVP scope set by D32 (2026-12-06): requests, episode and run status, notes index; the paper pool stays in SQLite.
 
 - One table, `PK`/`SK` keys with prefixed values, one GSI (`GSI1`) for time-ordered lists (episodes, requests, ratings, notes by tranche), the weekly candidate pool, and a sparse index of open quarantine items.
 - On-demand billing, TTL for rejected candidates and deep-dive candidate sets, point-in-time recovery and deletion protection on.
@@ -739,11 +739,16 @@ A core-interest paper stays at or above a new medium-interest paper for the whol
 
 **Expiry:** each weekly run deletes rows submitted more than 91 days before the episode date, and queries also filter by age. This replaces the DynamoDB TTL in D31 for the MVP.
 
-**Relation to D21 (DynamoDB, still Proposed):** D21 stays the post-MVP design for run state, requests and the app's API, and remains the AWS learning path for NoSQL. For the MVP, any run state the pipeline needs goes in the same SQLite file, and so does the notes index from D10 (Ryan confirmed 2026-12-06): the notes stay as JSON in S3, and the index rows that point to them live in `pool.sqlite` until the companion app exists. If the SQLite pool serves well, D21 may shrink to the items the app needs. That is decided at the post-MVP review.
+**DynamoDB in the MVP (Ryan, 2026-12-06):** DynamoDB is in MVP scope and holds what more than one process writes:
+- deep-dive and rerun requests (written by the request Lambda, read and updated by tasks);
+- episode and run status (conditional writes, so a retry or double tap can't move a status backwards);
+- the notes index from D10 (written by the weekly run and by deep dives, which can overlap). The notes themselves stay as JSON in S3.
 
-**When to move off SQLite:** when more than one process must write at the same time (for example the app writing requests while a run is active). That is the point where a server database (DynamoDB per D21, or RDS Postgres) earns its cost.
+The SQLite file holds only the paper pool, which has a single writer. Rule of thumb: one writer and analytical queries go to the SQLite file; several writers or key lookups for the app go to DynamoDB. The item layouts come from D21 (single table, one GSI), trimmed to these entities; D21's candidate-pool and consideration items are not used while the pool is in SQLite.
 
-**Alternatives considered:** a Postgres analysis copy on Ryan's desktop in an isolated WSL2 container, synced from S3 (designed, then dropped as unnecessary); hosted free-tier Postgres such as Neon or Supabase; DynamoDB as designed in D31 and D21.
+**When to move the pool off SQLite:** when more than one process must write it at the same time. The pool would then move into DynamoDB (D21's candidate items) or a server database such as RDS Postgres.
+
+**Alternatives considered:** a Postgres analysis copy on Ryan's desktop in an isolated WSL2 container, synced from S3 (designed, then dropped as unnecessary); hosted free-tier Postgres such as Neon or Supabase; everything in DynamoDB per D21, rejected because ranking, age filters and ad hoc SQL are analytical queries that DynamoDB serves poorly; the notes index in the SQLite file, rejected because it has two writers.
 
 **Trade-off accepted:** a single writer, so runs take a lock. A downloaded copy is a snapshot, as fresh as its download.
 ---
