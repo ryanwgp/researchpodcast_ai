@@ -569,9 +569,9 @@ During the calibration period each episode says on air that ratings are still be
 
 ## D28. MVP reader assesses a summary of the paper
 
-**Status:** Decided in principle (2026-12-06, Ryan, P4). Which text the reader reads is pending Ryan's pick: abstract only, abstract plus introduction and conclusion (recommended), or full text with a short summary note out.
+**Status:** Decided (2026-12-06, Ryan, P4). Reader input for the MVP: **abstract, introduction and conclusion** (chosen over abstract only and over full text with a short summary note out).
 
-- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on a summary of the paper instead of a deep full-text extraction.
+- For the MVP, the reader's checklist and overreach ratings, and the validation rules that check them, run on the abstract, introduction and conclusion (roughly a quarter of the paper) instead of a deep full-text extraction. The source adapter extracts these sections; where a paper's sections can't be identified, the reader gets the abstract plus the first and last pages of text, and the note records which was used.
 - V1 (every quote occurs in the source) checks against whatever text the reader was given.
 - Checklist items the summary cannot answer are rated `cannot_assess`, never guessed. Their rate is tracked: a high `cannot_assess` rate in calibration is the evidence for moving to full text.
 - Step 2 of the build order stays the same: reader, the 14 validation rules and quarantine, with most unit tests on the rules because they are deterministic.
