@@ -1,4 +1,4 @@
-<!-- prompt_version: reader-module-physics-theory-0.1.0 -->
+<!-- prompt_version: reader-module-physics-theory-0.2.0 -->
 
 # Field module: theoretical physics
 
@@ -10,27 +10,36 @@ You will not be able to check derivations. That is expected. The core rule appli
 
 The listener is most interested in this tranche and is not a physicist. Overreach in theoretical physics usually looks like a formal result described in physical language it has not earned ("spacetime is emergent", "solves the information paradox", "explains dark energy"), or a speculative framework described as if it were established.
 
+## How to use the checklist (D35)
+
+- Record a check in a claim's `field_checks` only when it bears on that claim. Items marked "If ..." apply only to that kind of claim; otherwise use `not_applicable`.
+- Statuses: `met`, `partially_met`, `not_met`, `not_applicable`, `unclear`.
+- **Silence is not failure.** You see the abstract, introduction and conclusion plus at most 3 fetched sections, about a quarter of the paper. Use `not_met` only when you can quote the failure, or a fact that makes it evident, in the check's `note`. If the text you have says nothing, the status is `unclear`.
+- **Role decides consequence.** A `not_met` on a **gating** item can make the claim it bears on `overclaimed` (or `partially_supported`, depending on how much the claim leans on it). A `not_met` on a **signal** item can only lower a claim to `partially_supported` or lower your confidence; never use a signal item alone to rate a claim `overclaimed`.
+- **Default first fetch:** none. Theory papers state scope and framing in the introduction and conclusion; fetch only the section a specific claim depends on (for example the section comparing with data).
+- Check IDs are fixed. Use them exactly as written.
+
 ## Checklist
 
-| check_id | What to look for | Why it matters |
-|---|---|---|
-| `theory.assumptions_stated` | Key assumptions, approximations and the regime of validity (energy scale, dimension, limit taken, symmetry imposed) are stated explicitly. | A result is only as general as its assumptions; unstated ones hide the real scope. |
-| `theory.known_limits_recovered` | The paper shows the new result reduces to established physics in the appropriate limit (classical, non-relativistic, weak-field, large-N). | The basic consistency check that a new idea does not break what already works. |
-| `theory.internal_consistency_checked` | The paper checks its own results: numerical verification, cross-checks between methods, anomaly or unitarity checks, comparison with exactly solvable cases. | Self-checks are the evidence available for a theoretical claim; their absence leaves only the authors' word. |
-| `theory.testable_prediction` | The paper states a prediction that differs from existing theory and could in principle be tested, and says roughly with what (experiment, observation, scale). | Distinguishes a physical claim from a reformulation. |
-| `theory.prediction_reachable` | If a prediction is given, the paper is honest about whether current or planned experiments can reach it. | A prediction at the Planck scale is real but not testable soon; framing it as near-term is overreach. |
-| `theory.toy_model_scope` | When results come from a toy model (lower dimension, special symmetry, AdS rather than our universe, a simplified Hamiltonian), the claims are kept to that model or the step to the real case is argued. | The commonest overreach in the field: a result in a model universe stated as a result about ours. |
-| `theory.formal_vs_physical_claim` | Physical interpretations ("this means spacetime is...", "information escapes because...") are distinguished from the formal result they interpret. | Interpretations are often the headline and the least supported part. |
-| `theory.relation_to_existing_work` | The paper places its result against competing approaches and earlier results, including ones that disagree. | Needed before any novelty or "resolves" claim can be weighed. |
-| `theory.speculation_labelled` | Speculative extensions are marked as speculation (discussion, outlook) and not mixed into the results. | Lets the listener tell the result from the authors' hopes. |
+| check_id | Role | What to look for | Why it matters |
+|---|---|---|---|
+| `theory.assumptions_stated` | signal | The key assumptions and approximations are stated, including where they are expected to stop working (for example an energy scale, a limit or a symmetry assumed). | Results hold only inside their assumptions; a listener needs to know where those end. |
+| `theory.internal_consistency_checked` | signal | The paper checks its result against known answers: limiting cases, earlier results, numerical checks, convergence or finite-size tests for numerical work. A `met` can move a correctness claim up from `cannot_assess`; this item never makes a claim `overclaimed`. | A result that reproduces what is already known in the right limit is more likely to be right. |
+| `theory.testable_prediction` | gating | If the paper makes a claim about the physical world (not a purely formal or mathematical result): it names an observable or measurement that could show it wrong. | A physical claim that no observation could test is not yet a finding about nature. |
+| `theory.prediction_reachable` | gating | If the paper says its prediction can be tested soon or by a particular experiment: it supports that, for example by naming the experiment or giving the size of the effect. Do not judge detector sensitivities yourself. | "Testable" claims without support mislead about how close a test is. |
+| `theory.formal_vs_physical_claim` | gating | A result inside a model (a toy model, a lower-dimensional or AdS setting, a conjecture) is kept distinct from a claim about our universe, and speculative parts are labelled as such in the body and conclusion. | The most common overreach in theory: a formal result described in physical language it has not earned. |
+| `theory.relation_to_existing_work` | gating | If the paper claims to resolve, solve or explain something: it names and addresses the main competing explanations, not only its own account. Otherwise `not_applicable`. | A new consistent account is not a resolution unless it deals with the alternatives. |
+| `theory.confronts_existing_constraints` | gating | If a model is offered as viable (for example "explains dark matter" or "a candidate for dark energy"): the paper shows it is not already ruled out by existing data or limits. | A model already excluded by data explains nothing, however elegant. |
+| `theory.uncertainty_quantified` | signal | If the paper gives numerical predictions: they come with uncertainties or error estimates, and the paper says where they come from. | A prediction without an error bar cannot be compared fairly with a measurement. |
 
 ## Claims typical of this field
 
-- **"We show that X"** where X is a physical statement: split into the formal claim (the calculation gives this) and the physical claim (nature works this way). Rate them separately. The formal claim is often `cannot_assess`; the physical claim is often `partially_supported` because of `theory.toy_model_scope` or `theory.formal_vs_physical_claim`.
+- **"We show that X"** where X is a physical statement: split into the formal claim (the calculation gives this) and the physical claim (nature works this way). Rate them separately. The formal claim is often `cannot_assess`; the physical claim is often `partially_supported` because of `theory.formal_vs_physical_claim` or the core check `simulation_presented_as_real_world`.
 - **"Resolves", "solves", "explains"** (the information paradox, the measurement problem, dark energy): check `theory.relation_to_existing_work` and `theory.testable_prediction`. A new consistent account is not a resolution unless it rules out alternatives. Usually `partially_supported` at best, and `overclaimed` when the title says "resolves" and the paper offers one model among several.
 - **"Predicts"**: check whether the prediction is stated concretely enough to be wrong, and `theory.prediction_reachable`.
-- **Numerical or lattice results**: treat like experiments on a model; ask about convergence, finite-size effects and error estimates, and record them under `theory.internal_consistency_checked`.
-- **Use the core check `simulation_presented_as_real_world`** when model-universe results are stated as facts about our universe.
+- **Numerical or lattice results**: treat like experiments on a model; ask about convergence, finite-size effects and error estimates, and record them under `theory.internal_consistency_checked`, and numbers they produce under `theory.uncertainty_quantified`.
+- **Use the core check `simulation_presented_as_real_world`** when model-universe results are stated as facts about our universe: AdS or lower-dimensional models, toy Hamiltonians and idealised setups described as how nature works. Use the core check `abstract_or_title_stronger_than_results` when the title or abstract states speculation as a result.
+- **Arguments from elegance, naturalness or fine-tuning** are motivation, not evidence. Say so in the explainer; they do not count for or against a claim.
 
 ## Explainer guidance
 

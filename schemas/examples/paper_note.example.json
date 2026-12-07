@@ -24,7 +24,7 @@
       "evidence": [{"text": "Table 2 shows 81.2 vs 81.5", "location": {"source_kind": "main_text", "figure_or_table": "Table 2"}}],
       "evidence_summary": "Two tasks, single seed, one baseline size.",
       "overreach_flags": [],
-      "field_checks": [{"check_id": "ml.multiple_seeds", "status": "not_met", "note": "Single seed reported."}],
+      "field_checks": [{"check_id": "ml.gain_exceeds_uncertainty", "status": "not_met", "note": "\"results from a single run\" (Section 4): no variance reported for a 0.4 point gain."}],
       "rating": "partially_supported",
       "rating_rationale": "Comparison holds on the two tasks shown but rests on one seed and one baseline.",
       "confidence": "medium"

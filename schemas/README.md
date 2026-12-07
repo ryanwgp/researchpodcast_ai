@@ -54,6 +54,7 @@ Rules that JSON Schema cannot express. Each is a named function with its own tes
 | V12 | reader | At most one note per `paper_id` + `paper_version`; a new version gets a new note | Reject write |
 | V13 | relevance coarse | Exactly one result per input paper, no unknown IDs | Retry with errors; papers still missing are labelled `possible` and logged |
 | V14 | rerank | `selected` has no more papers than the tranche's slots; every selected and ranked ID is in the shortlist; a paper is selected in at most one tranche per episode (D20); `empty_slots_reason` present when slots are left empty. Also: every shortlisted paper ranked or excluded once, selected papers ranked, ranks 1..n, roles fit the mode, exploration pick only in an exploration week and only from `possible` | Retry with errors |
+| V15 | reader | A claim rated `overclaimed` has a flagged core overreach check or a `not_met` on a **gating** field-check item; every `not_met` field check has a `note` with a quote that passes V1 (D35). Roles are read from the field module table | Retry with errors |
 
 ## Retry and quarantine
 
