@@ -69,6 +69,14 @@ Get a working end-to-end MVP running and improve it from real use, instead of re
 
 ---
 
+## P5. Spend within the plan's credits; pace work rather than overspend (cost principle)
+
+**Status:** Decided (2026-12-07). Stated by Ryan; he may revise it.
+
+Claude API work is funded first by the Claude Max plan's $100 monthly API credits. Development may run past the credits, but out-of-pocket overage across all of development is capped at **$200** (D30). If spend gets tight, the design is finalised first, and build and test runs move to scheduled intervals so their cost spreads across monthly credits instead of adding overage. Speed of calibration is traded for spend, not the other way round.
+
+---
+
 ## D1. Runtime: AWS
 
 **Status:** Decided (2026-12-04)
@@ -631,7 +639,8 @@ During the calibration period each episode says on air that ratings are still be
 - **When a run reaches the ceiling:** no new model calls start; the run publishes the segments that already passed, and the show notes say the cost cap was reached (D23, D24).
 - **Deep dives:** $3 each, separate from the weekly run.
 - **Monthly AWS budget: $60**, with an AWS Budgets email at 80% to the account owner (P3 exemption).
-- **Development spend** (calibration, the D29 improvement loop) has its own caps, so tuning never draws on the weekly run's budget (Ryan, 2026-12-06): **$30 per session** (about 3 improvement rounds at roughly $10 each) and **$300 for the whole calibration phase**. Estimate behind it, ±50% from list prices: 12 to 17 sessions over the first 4 to 8 weeks (reader 6 to 9, critic 2 to 3, script 1 to 2, D25 gate runs about 3), about $225 to $325 in total. Actual cost per round is measured in the first session, and the caps are revisited if the estimate is far off.
+- **Development spend** (calibration, the D29 improvement loop) has its own caps, so tuning never draws on the weekly run's budget (Ryan, 2026-12-06): **$30 per session** (about 3 improvement rounds at roughly $10 each). The earlier $300 calibration-phase cap is replaced by the P5 rule (Ryan, 2026-12-07): **at most $200 out of pocket beyond the monthly API credits, across all development**. Estimate behind it, ±50% from list prices: 12 to 17 sessions over the first 4 to 8 weeks (reader 6 to 9, critic 2 to 3, script 1 to 2, D25 gate runs about 3), about $225 to $325 in total. Actual cost per round is measured in the first session, and the caps are revisited if the estimate is far off.
+- **Funding (Ryan, 2026-12-07):** Claude API calls are paid first from the Claude Max plan's $100 monthly API credits. These cover direct Claude API use only, not Claude Code or Bedrock, and they don't roll over. One Console organization is linked to the plan in claude.ai (*Settings → Billing → API credits*), and the pipeline's API key must come from that organization. Steady-state weekly runs, deep dives and rescores (about $20 to $30 a month) fit inside the credits. The per-run, per-deep-dive and per-session caps stay as safety rails against runaway loops. Overage beyond the credits bills the card and counts against the $200 development limit. AWS costs are separate (the $60 budget).
 - Every stage run records `cost_usd` (D21), so the ceiling is checked in code before each model call.
 
 **Watch:** the wider physics sources (D27) add papers to the coarse pass. Batch pricing keeps this to cents, to be confirmed in the first runs. Model prices are re-checked before build (D8).
