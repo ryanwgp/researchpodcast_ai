@@ -802,5 +802,16 @@ The SQLite file holds only the paper pool, which has a single writer. Rule of th
 
 ---
 
+## D35. Rules for applying the reader's field checklists
+
+**Status:** Decided (2026-12-07, Ryan), from the agentic checklist review (grounding agents, independent critic, 8-paper probe; review page and reports in project files `checklist-review/`).
+
+- **Gating vs signal:** every checklist item carries a role. A `not_met` on a **gating** item can support rating a claim `overclaimed`. A **signal** item (for example code released, blinding, preregistration, compute reported) can only lower a claim to `partially_supported` or lower confidence. A new validation rule enforces this: `overclaimed` needs a flagged overreach check or a `not_met` on a gating item.
+- **Silence is not failure:** the reader sees about a quarter of a paper (D28). `not_met` requires a note quoting the failure, or a quoted fact that makes it evident, and V1 checks that quote. If the text given says nothing, the item is `unclear`. Calibration reports the `unclear` rate per item, not only the claim-level `cannot_assess` rate.
+- **No double counting:** field items that repeat a core overreach check are removed, and their field-specific examples move into the guidance for that core check.
+- **Paper-level fail (completes D26):** a paper "fails the checklist" when a headline claim is rated `overclaimed`. It is not a count of `not_met` items.
+
+---
+
 ## Open
 
