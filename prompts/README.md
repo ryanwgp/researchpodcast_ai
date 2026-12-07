@@ -29,7 +29,7 @@ Profile-driven prompts (`relevance/*`) end with a `## Profile` heading; code app
 Reader:
 1. System prompt: `reader/core.md`, then the field module chosen in code from the paper's category (`reader/modules/<module>.md`).
 2. User message: the paper's metadata (title, authors, categories, code signals), the full text (arXiv HTML converted to text, or the PDF as a document), and, for a deep dive, the listener's focus question.
-3. Tools: `read_section` (at most 2 per paper, D28), `check_code_repository`, `fetch_cited_baseline` (D7).
+3. Tools: `read_section` (at most 3 per paper, D28), `check_code_repository`, `fetch_cited_baseline` (D7).
 4. Output: structured output constrained to `paper_note.schema.json` with `provenance` removed (code adds it, rule V8), then schema validation and rules V1, V11, V12. Failures are quarantined and sent back with the errors (up to 3 attempts, D18).
 
 Critic:
